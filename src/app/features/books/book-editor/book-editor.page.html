@@ -1,0 +1,256 @@
+<div class="editor-shell">
+  <header class="editor-topbar glass-panel">
+    <div class="topbar-left">
+      <a routerLink="/cuentos" class="btn btn-secondary">← Volver al catálogo</a>
+      <div>
+        <h1>{{ isEditMode() ? 'Editar cuento' : 'Nuevo cuento' }}</h1>
+        <p class="subtitle">Redacta con vista previa automática de paginación para YEYE Lee</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="mode-switch" role="tablist" aria-label="Modo de escritura">
+        <button
+          type="button"
+          role="tab"
+          class="mode-btn"
+          [class.active]="mode() === 'guiado'"
+          [attr.aria-selected]="mode() === 'guiado'"
+          (click)="switchMode('guiado')"
+        >
+          Guiado
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="mode-btn"
+          [class.active]="mode() === 'libre'"
+          [attr.aria-selected]="mode() === 'libre'"
+          (click)="switchMode('libre')"
+        >
+          Libre
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="saving() || loading()"
+        (click)="onSave()"
+      >
+        {{ saving() ? 'Guardando...' : 'Guardar' }}
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="banner banner-error" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="close-btn" (click)="errorMessage.set(null)">×</button>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="banner banner-success" role="status">
+      <span>{{ successMessage() }}</span>
+      <button type="button" class="close-btn" (click)="successMessage.set(null)">×</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-box glass-panel">
+      <p>Cargando editor de cuentos...</p>
+    </div>
+  } @else {
+    <div class="editor-workspace">
+      <!-- Columna izquierda: Metadatos + Redacción -->
+      <section class="editor-column glass-panel">
+        <form [formGroup]="form" (ngSubmit)="onSave()" class="meta-form">
+          <div class="field-row two-cols">
+            <div class="field">
+              <label for="titulo">Título del cuento *</label>
+              <input
+                id="titulo"
+                type="text"
+                class="form-control"
+                formControlName="titulo"
+                placeholder="Ej. El dragón que coleccionaba estrellas"
+              />
+              @if (form.controls.titulo.touched && form.controls.titulo.invalid) {
+                <span class="field-error">El título es obligatorio.</span>
+              }
+            </div>
+
+            <div class="field">
+              <label for="autor">Autor</label>
+              <input
+                id="autor"
+                type="text"
+                class="form-control"
+                formControlName="autor"
+                placeholder="Nombre del autor"
+              />
+            </div>
+          </div>
+
+          <div class="field-row three-cols">
+            <div class="field">
+              <label for="estado_id">Estado editorial *</label>
+              <select id="estado_id" class="form-control" formControlName="estado_id">
+                @for (st of statuses(); track st.id) {
+                  <option [ngValue]="st.id">{{ st.codigo }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="imagen_portada">URL de portada (opcional)</label>
+              <input
+                id="imagen_portada"
+                type="url"
+                class="form-control"
+                formControlName="imagen_portada"
+                placeholder="https://.../portada.jpg"
+              />
+            </div>
+
+            <div class="field">
+              <label for="link_audio">URL de audio (opcional)</label>
+              <input
+                id="link_audio"
+                type="url"
+                class="form-control"
+                formControlName="link_audio"
+                placeholder="https://.../audio.mp3"
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Categorías</label>
+            <div class="categories-picker">
+              @for (cat of categories(); track cat.id) {
+                <button
+                  type="button"
+                  class="cat-toggle"
+                  [class.selected]="isCategorySelected(cat.id)"
+                  (click)="toggleCategory(cat.id)"
+                >
+                  {{ cat.nombre }}
+                </button>
+              }
+              @if (categories().length === 0) {
+                <span class="muted-note">No hay categorías disponibles en el servidor.</span>
+              }
+            </div>
+          </div>
+        </form>
+
+        <div class="writing-area">
+          <div class="writing-area-header">
+            <h2>
+              {{ mode() === 'guiado' ? 'Redacción en Modo Guiado' : 'Redacción en Modo Libre' }}
+            </h2>
+            <span class="metrics">
+              {{ totalWords() }} palabras · {{ totalChars() }} caracteres
+            </span>
+          </div>
+
+          @if (mode() === 'libre') {
+            <textarea
+              class="form-control free-textarea"
+              placeholder="Empieza a escribir aquí..."
+              [value]="freeText()"
+              (input)="onFreeTextInput($event)"
+            ></textarea>
+          } @else {
+            <div class="guided-blocks">
+              <div class="guided-card">
+                <label for="block-inicio">1. Inicio y personajes</label>
+                <p class="block-hint">
+                  Presenta a los personajes principales, el escenario mágico y cómo comienza el día.
+                </p>
+                <textarea
+                  id="block-inicio"
+                  class="form-control guided-textarea"
+                  placeholder="Había una vez en un bosque de luciérnagas..."
+                  [value]="guidedBlocks().inicio"
+                  (input)="onGuidedBlockInput('inicio', $event)"
+                ></textarea>
+              </div>
+
+              <div class="guided-card">
+                <label for="block-aventura">2. Aventura y desarrollo</label>
+                <p class="block-hint">
+                  Cuenta el desafío, la búsqueda o el momento emocionante de la historia.
+                </p>
+                <textarea
+                  id="block-aventura"
+                  class="form-control guided-textarea"
+                  placeholder="De pronto descubrieron un mapa escondido..."
+                  [value]="guidedBlocks().aventura"
+                  (input)="onGuidedBlockInput('aventura', $event)"
+                ></textarea>
+              </div>
+
+              <div class="guided-card">
+                <label for="block-desenlace">3. Desenlace y moraleja</label>
+                <p class="block-hint">
+                  Cómo se resuelve la aventura y qué aprendizaje bonito se llevan los niños.
+                </p>
+                <textarea
+                  id="block-desenlace"
+                  class="form-control guided-textarea"
+                  placeholder="Al final entendieron que compartir..."
+                  [value]="guidedBlocks().desenlace"
+                  (input)="onGuidedBlockInput('desenlace', $event)"
+                ></textarea>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Columna derecha: Vista previa de paginación en vivo -->
+      <aside class="preview-column glass-panel">
+        <div class="preview-header">
+          <div>
+            <h2>Vista previa de paginación</h2>
+            <p class="subtitle">Regla del backend: máx. {{ maxCharsPerPage }} caracteres por página</p>
+          </div>
+          <span class="pages-pill">
+            {{ previewPages().length }} {{ previewPages().length === 1 ? 'página' : 'páginas' }}
+          </span>
+        </div>
+
+        @if (form.controls.imagen_portada.value.trim()) {
+          <div class="cover-preview">
+            <img
+              [src]="form.controls.imagen_portada.value"
+              alt="Vista previa de portada"
+            />
+            <span>Portada configurada</span>
+          </div>
+        }
+
+        @if (previewPages().length === 0) {
+          <div class="preview-empty">
+            <p>Tu cuento se dividirá automáticamente en páginas conforme escribas.</p>
+          </div>
+        } @else {
+          <div class="pages-list">
+            @for (pageText of previewPages(); track $index; let idx = $index) {
+              <article class="page-sheet">
+                <header class="page-sheet-header">
+                  <span class="page-num">Página {{ idx + 1 }} de {{ previewPages().length }}</span>
+                  <span class="page-chars">{{ pageText.length }} / {{ maxCharsPerPage }} car.</span>
+                </header>
+                <p class="page-body">{{ pageText }}</p>
+              </article>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

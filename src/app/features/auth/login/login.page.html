@@ -1,0 +1,78 @@
+<div class="login-shell">
+  <section class="brand-showcase">
+    <div class="badge">Estudio Editorial Infantil</div>
+    <h1>
+      YEYE <span class="accent">Lee</span>
+    </h1>
+    <p class="lead">
+      Redacta, organiza y publica cuentos infantiles con vista previa automática de paginación para la app móvil.
+    </p>
+    <ul class="highlights">
+      <li>Modo Guiado y Modo Libre para redactar historias mágicas</li>
+      <li>Paginación automática en vivo (máx. 650 caracteres por página)</li>
+      <li>Control de estados editoriales: Borrador, Revisión y Publicado</li>
+    </ul>
+  </section>
+
+  <section class="login-card glass-panel">
+    <header class="card-header">
+      <h2>Iniciar sesión</h2>
+      <p>Ingresa con tu cuenta de autor o administrador de YEYE Lee.</p>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="alert-error" role="alert">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
+      <div class="field">
+        <label for="correo">Correo electrónico</label>
+        <input
+          id="correo"
+          type="email"
+          class="form-control"
+          formControlName="correo"
+          placeholder="autor@yoye.com"
+          autocomplete="email"
+        />
+        @if (loginForm.controls.correo.touched && loginForm.controls.correo.invalid) {
+          <span class="field-error">Ingresa un correo electrónico válido.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="contrasena">Contraseña</label>
+        <div class="password-wrapper">
+          <input
+            id="contrasena"
+            [type]="showPassword() ? 'text' : 'password'"
+            class="form-control"
+            formControlName="contrasena"
+            placeholder="••••••••"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="toggle-pass"
+            (click)="togglePassword()"
+          >
+            {{ showPassword() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
+        @if (loginForm.controls.contrasena.touched && loginForm.controls.contrasena.invalid) {
+          <span class="field-error">La contraseña debe tener al menos 6 caracteres.</span>
+        }
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-primary submit-btn"
+        [disabled]="authService.isLoading()"
+      >
+        {{ authService.isLoading() ? 'Ingresando...' : 'Entrar al Estudio' }}
+      </button>
+    </form>
+  </section>
+</div>

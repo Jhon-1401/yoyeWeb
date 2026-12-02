@@ -1,0 +1,167 @@
+<div class="page-shell">
+  <header class="topbar glass-panel">
+    <div class="brand">
+      <span class="brand-logo">YEYE <span class="accent">Lee</span></span>
+      <span class="brand-sub">Estudio de Redacción</span>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="user-chip">
+        {{ authService.currentUser()?.nombre_usuario || authService.currentUser()?.correo }}
+      </span>
+      <a routerLink="/cuentos/nuevo" class="btn btn-primary">+ Nuevo cuento</a>
+      <button type="button" class="btn btn-secondary" (click)="onLogout()">Salir</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="filters-bar glass-panel">
+      <div class="filters-row">
+        <div class="search-box">
+          <input
+            type="search"
+            class="form-control"
+            placeholder="Buscar por título o autor..."
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+          />
+        </div>
+
+        <div class="category-filter">
+          <select
+            class="form-control"
+            [value]="selectedCategoryId()"
+            (change)="onCategoryChange($event)"
+            aria-label="Filtrar por categoría"
+          >
+            <option value="TODAS">Todas las categorías</option>
+            @for (cat of categories(); track cat.id) {
+              <option [value]="cat.id">{{ cat.nombre }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="status-pills" role="group" aria-label="Filtrar por estado">
+        @for (status of statusFilters; track status) {
+          <button
+            type="button"
+            class="pill-btn"
+            [class.active]="selectedStatus() === status"
+            (click)="setStatusFilter(status)"
+          >
+            {{ status }}
+          </button>
+        }
+      </div>
+    </section>
+
+    @if (errorMessage()) {
+      <div class="banner banner-error" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" class="btn btn-secondary" (click)="loadCatalog()">Reintentar</button>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="banner banner-success" role="status">
+        <span>{{ successMessage() }}</span>
+        <button type="button" class="close-banner" (click)="successMessage.set(null)">×</button>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="empty-state glass-panel">
+        <p>Cargando catálogo de cuentos...</p>
+      </div>
+    } @else if (filteredBooks().length === 0) {
+      <div class="empty-state glass-panel">
+        <h3>No hay cuentos que coincidan con tu búsqueda</h3>
+        <p>Ajusta los filtros o crea tu primer cuento infantil.</p>
+        <a routerLink="/cuentos/nuevo" class="btn btn-primary">Crear nuevo cuento</a>
+      </div>
+    } @else {
+      <div class="catalog-meta">
+        Mostrando {{ filteredBooks().length }} de {{ books().length }} cuentos
+      </div>
+
+      <section class="books-grid">
+        @for (book of filteredBooks(); track book.id) {
+          <article class="book-card glass-panel">
+            <div class="book-card-header">
+              @if (book.imagen_portada) {
+                <img
+                  [src]="book.imagen_portada"
+                  [alt]="book.titulo"
+                  class="book-cover"
+                />
+              } @else {
+                <div class="book-cover-placeholder">📖</div>
+              }
+              <div class="book-heading">
+                <span class="status-badge" [ngClass]="'status-' + getStatusCode(book)">
+                  {{ getStatusCode(book) }}
+                </span>
+                <h3 [title]="book.titulo">{{ book.titulo }}</h3>
+                <p class="author">{{ book.autor || 'Autor sin definir' }}</p>
+              </div>
+            </div>
+
+            <div class="book-meta-row">
+              <span>{{ book.numero_paginas || 1 }} pág.</span>
+              @if (book.link_audio) {
+                <span class="audio-tag">Con audio</span>
+              }
+            </div>
+
+            @if (book.categorias && book.categorias.length > 0) {
+              <div class="book-categories">
+                @for (cat of book.categorias; track cat.id) {
+                  <span class="cat-chip">{{ cat.nombre }}</span>
+                }
+              </div>
+            }
+
+            <div class="book-actions">
+              <a [routerLink]="['/cuentos', book.id, 'editar']" class="btn btn-secondary">
+                Editar
+              </a>
+              <button type="button" class="btn btn-danger" (click)="askDelete(book)">
+                Eliminar
+              </button>
+            </div>
+          </article>
+        }
+      </section>
+    }
+  </main>
+
+  @if (bookPendingDelete(); as pending) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <div class="modal-card glass-panel">
+        <h3 id="delete-modal-title">¿Eliminar cuento?</h3>
+        <p>
+          Vas a deshabilitar <strong>"{{ pending.titulo }}"</strong> del catálogo (borrado lógico).
+        </p>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="isDeleting()"
+            (click)="cancelDelete()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            [disabled]="isDeleting()"
+            (click)="confirmDelete()"
+          >
+            {{ isDeleting() ? 'Eliminando...' : 'Sí, eliminar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
