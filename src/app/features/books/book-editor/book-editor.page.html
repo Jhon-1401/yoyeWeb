@@ -65,7 +65,7 @@
     <div class="editor-workspace">
       <!-- Columna izquierda: Metadatos + Redacción -->
       <section class="editor-column glass-panel">
-        <form [formGroup]="form" (ngSubmit)="onSave()" class="meta-form">
+        <form [formGroup]="form" (ngSubmit)="onSave()" class="meta-form" novalidate>
           <div class="field-row two-cols">
             <div class="field">
               <label for="titulo">Título del cuento *</label>
@@ -105,24 +105,50 @@
 
             <div class="field">
               <label for="imagen_portada">URL de portada (opcional)</label>
-              <input
-                id="imagen_portada"
-                type="url"
-                class="form-control"
-                formControlName="imagen_portada"
-                placeholder="https://.../portada.jpg"
-              />
+              <div class="clearable-input">
+                <input
+                  id="imagen_portada"
+                  type="text"
+                  class="form-control"
+                  formControlName="imagen_portada"
+                  placeholder="Dejar vacío para sin portada o https://..."
+                />
+                @if (form.controls.imagen_portada.value) {
+                  <button
+                    type="button"
+                    class="clear-field-btn"
+                    title="Limpiar URL de portada"
+                    aria-label="Limpiar URL de portada"
+                    (click)="clearOptionalField('imagen_portada')"
+                  >
+                    ×
+                  </button>
+                }
+              </div>
             </div>
 
             <div class="field">
               <label for="link_audio">URL de audio (opcional)</label>
-              <input
-                id="link_audio"
-                type="url"
-                class="form-control"
-                formControlName="link_audio"
-                placeholder="https://.../audio.mp3"
-              />
+              <div class="clearable-input">
+                <input
+                  id="link_audio"
+                  type="text"
+                  class="form-control"
+                  formControlName="link_audio"
+                  placeholder="Dejar vacío para sin audio o https://..."
+                />
+                @if (form.controls.link_audio.value) {
+                  <button
+                    type="button"
+                    class="clear-field-btn"
+                    title="Limpiar URL de audio"
+                    aria-label="Limpiar URL de audio"
+                    (click)="clearOptionalField('link_audio')"
+                  >
+                    ×
+                  </button>
+                }
+              </div>
             </div>
           </div>
 
@@ -223,11 +249,12 @@
           </span>
         </div>
 
-        @if (form.controls.imagen_portada.value.trim()) {
+        @if (form.controls.imagen_portada.value.trim() && !coverPreviewError()) {
           <div class="cover-preview">
             <img
-              [src]="form.controls.imagen_portada.value"
-              alt="Vista previa de portada"
+              [src]="form.controls.imagen_portada.value.trim()"
+              alt=""
+              (error)="onCoverPreviewError()"
             />
             <span>Portada configurada</span>
           </div>

@@ -1,0 +1,172 @@
+<div class="page-shell">
+  <app-studio-topbar />
+
+  <main class="content">
+    <section class="header-panel glass-panel">
+      <div>
+        <h1>Administración de Categorías</h1>
+        <p class="subtitle">
+          Crea, edita y habilita o inhabilita los géneros literarios visibles en YEYE Lee.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+        + Nueva categoría
+      </button>
+    </section>
+
+    <section class="filters-bar glass-panel">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por código, nombre o descripción..."
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+
+      <div class="status-pills" role="group" aria-label="Filtrar categorías">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'TODAS'"
+          (click)="setStatusFilter('TODAS')"
+        >
+          Todas ({{ categories().length }})
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'ACTIVAS'"
+          (click)="setStatusFilter('ACTIVAS')"
+        >
+          Activas
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'INHABILITADAS'"
+          (click)="setStatusFilter('INHABILITADAS')"
+        >
+          Inhabilitadas
+        </button>
+      </div>
+    </section>
+
+    @if (errorMessage()) {
+      <div class="banner banner-error" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" class="close-btn" (click)="errorMessage.set(null)">×</button>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="banner banner-success" role="status">
+        <span>{{ successMessage() }}</span>
+        <button type="button" class="close-btn" (click)="successMessage.set(null)">×</button>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="empty-state glass-panel">
+        <p>Cargando categorías...</p>
+      </div>
+    } @else if (filteredCategories().length === 0) {
+      <div class="empty-state glass-panel">
+        <h3>No se encontraron categorías</h3>
+        <p>Prueba ajustando el filtro o crea una nueva categoría.</p>
+      </div>
+    } @else {
+      <section class="categories-grid">
+        @for (cat of filteredCategories(); track cat.id) {
+          <article class="cat-card glass-panel" [class.is-disabled]="!isEnabled(cat)">
+            <div class="cat-card-top">
+              <span class="code-chip">{{ cat.codigo }}</span>
+              <span
+                class="state-badge"
+                [class.active]="isEnabled(cat)"
+                [class.disabled]="!isEnabled(cat)"
+              >
+                {{ isEnabled(cat) ? 'Activa' : 'Inhabilitada' }}
+              </span>
+            </div>
+
+            <h3>{{ cat.nombre }}</h3>
+            <p class="cat-desc">{{ cat.descripcion || 'Sin descripción registrada.' }}</p>
+
+            <div class="cat-actions">
+              <button type="button" class="btn btn-secondary" (click)="openEditModal(cat)">
+                Editar
+              </button>
+              <button
+                type="button"
+                class="btn"
+                [class.btn-danger]="isEnabled(cat)"
+                [class.btn-primary]="!isEnabled(cat)"
+                [disabled]="isToggling(cat.id)"
+                (click)="toggleCategoryEnabled(cat)"
+              >
+                {{ isEnabled(cat) ? 'Inhabilitar' : 'Habilitar' }}
+              </button>
+            </div>
+          </article>
+        }
+      </section>
+    }
+  </main>
+
+  @if (showModal()) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="modal-card glass-panel">
+        <h3>{{ editingCategory() ? 'Editar categoría' : 'Nueva categoría' }}</h3>
+
+        <form [formGroup]="categoryForm" (ngSubmit)="submitForm()" class="modal-form" novalidate>
+          <div class="field">
+            <label for="cat-codigo">Código único *</label>
+            <input
+              id="cat-codigo"
+              type="text"
+              class="form-control"
+              formControlName="codigo"
+              placeholder="Ej. AVENTURA"
+            />
+          </div>
+
+          <div class="field">
+            <label for="cat-nombre">Nombre visible *</label>
+            <input
+              id="cat-nombre"
+              type="text"
+              class="form-control"
+              formControlName="nombre"
+              placeholder="Ej. Aventura"
+            />
+          </div>
+
+          <div class="field">
+            <label for="cat-desc">Descripción (opcional)</label>
+            <textarea
+              id="cat-desc"
+              rows="3"
+              class="form-control"
+              formControlName="descripcion"
+              placeholder="Breve descripción del género literario..."
+            ></textarea>
+          </div>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="saving()"
+              (click)="closeModal()"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Guardando...' : 'Guardar categoría' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

@@ -3,6 +3,7 @@ export interface AuthUser {
   nombre_usuario: string;
   correo: string;
   roles: string[];
+  puede_acceder_web?: boolean;
 }
 
 export interface LoginRequest {

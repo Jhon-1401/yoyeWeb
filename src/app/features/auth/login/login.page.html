@@ -5,19 +5,19 @@
       YEYE <span class="accent">Lee</span>
     </h1>
     <p class="lead">
-      Redacta, organiza y publica cuentos infantiles con vista previa automática de paginación para la app móvil.
+      Redacta, organiza y administra cuentos infantiles con vista previa automática de paginación para la app móvil.
     </p>
     <ul class="highlights">
       <li>Modo Guiado y Modo Libre para redactar historias mágicas</li>
-      <li>Paginación automática en vivo (máx. 650 caracteres por página)</li>
-      <li>Control de estados editoriales: Borrador, Revisión y Publicado</li>
+      <li>Paginación automática en vivo (máx. 350 caracteres por página)</li>
+      <li>Acceso exclusivo para editores (EDITOR) y administradores (ADMIN)</li>
     </ul>
   </section>
 
   <section class="login-card glass-panel">
     <header class="card-header">
       <h2>Iniciar sesión</h2>
-      <p>Ingresa con tu cuenta de autor o administrador de YEYE Lee.</p>
+      <p>Ingresa con tu cuenta autorizada (rol ADMIN o EDITOR) de YEYE Lee.</p>
     </header>
 
     @if (errorMessage()) {
@@ -28,17 +28,17 @@
 
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
       <div class="field">
-        <label for="correo">Correo electrónico</label>
+        <label for="correo">Correo o nombre de usuario</label>
         <input
           id="correo"
-          type="email"
+          type="text"
           class="form-control"
           formControlName="correo"
-          placeholder="autor@yoye.com"
-          autocomplete="email"
+          placeholder="editor@yoye.com o tu usuario"
+          autocomplete="username"
         />
         @if (loginForm.controls.correo.touched && loginForm.controls.correo.invalid) {
-          <span class="field-error">Ingresa un correo electrónico válido.</span>
+          <span class="field-error">Ingresa tu correo o nombre de usuario.</span>
         }
       </div>
 

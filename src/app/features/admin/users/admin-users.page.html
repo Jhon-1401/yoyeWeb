@@ -1,0 +1,286 @@
+<div class="page-shell">
+  <app-studio-topbar />
+
+  <main class="content">
+    <section class="header-panel glass-panel">
+      <div>
+        <h1>Administración de Usuarios</h1>
+        <p class="subtitle">
+          Gestiona cuentas de lectores, escritores, editores y administradores, su estado y sus roles.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+        + Nuevo usuario
+      </button>
+    </section>
+
+    <section class="filters-bar glass-panel">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por usuario, correo o rol..."
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+
+      <div class="status-pills" role="group" aria-label="Filtrar usuarios">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'TODOS'"
+          (click)="setStatusFilter('TODOS')"
+        >
+          Todos ({{ users().length }})
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'ACTIVOS'"
+          (click)="setStatusFilter('ACTIVOS')"
+        >
+          Activos
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter() === 'INHABILITADOS'"
+          (click)="setStatusFilter('INHABILITADOS')"
+        >
+          Inhabilitados
+        </button>
+      </div>
+    </section>
+
+    @if (errorMessage()) {
+      <div class="banner banner-error" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" class="close-btn" (click)="errorMessage.set(null)">×</button>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="banner banner-success" role="status">
+        <span>{{ successMessage() }}</span>
+        <button type="button" class="close-btn" (click)="successMessage.set(null)">×</button>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="empty-state glass-panel">
+        <p>Cargando usuarios del sistema...</p>
+      </div>
+    } @else if (filteredUsers().length === 0) {
+      <div class="empty-state glass-panel">
+        <h3>No se encontraron usuarios</h3>
+        <p>Prueba cambiando el filtro o crea un nuevo usuario.</p>
+      </div>
+    } @else {
+      <div class="table-wrap glass-panel">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Correo</th>
+              <th>Roles asignados</th>
+              <th>Estado</th>
+              <th class="actions-col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of filteredUsers(); track u.id) {
+              <tr [class.row-disabled]="!isEnabled(u)">
+                <td>
+                  <strong class="user-title">{{ u.nombre_usuario }}</strong>
+                  @if (u.fecha_registro) {
+                    <span class="sub-date">ID #{{ u.id }} · {{ u.fecha_registro | date: 'yyyy-MM-dd' }}</span>
+                  }
+                </td>
+                <td>{{ u.correo }}</td>
+                <td>
+                  <div class="roles-wrap">
+                    @for (code of getUserRoleCodes(u); track code) {
+                      <span class="role-pill" [ngClass]="'role-' + code.toUpperCase()">
+                        {{ code }}
+                      </span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span
+                    class="state-badge"
+                    [class.active]="isEnabled(u)"
+                    [class.disabled]="!isEnabled(u)"
+                  >
+                    {{ isEnabled(u) ? 'Activo' : 'Inhabilitado' }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    (click)="openEditModal(u)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    (click)="openRolesModal(u)"
+                  >
+                    Roles
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-danger]="isEnabled(u)"
+                    [class.btn-primary]="!isEnabled(u)"
+                    [disabled]="isToggling(u.id)"
+                    (click)="toggleUserEnabled(u)"
+                  >
+                    {{ isEnabled(u) ? 'Inhabilitar' : 'Habilitar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </main>
+
+  <!-- Modal Crear / Editar Usuario -->
+  @if (showUserModal()) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="modal-card glass-panel">
+        <h3>{{ editingUser() ? 'Editar usuario' : 'Crear nuevo usuario' }}</h3>
+
+        <form [formGroup]="userForm" (ngSubmit)="submitUserForm()" class="modal-form" novalidate>
+          <div class="field">
+            <label for="u-nombre">Nombre de usuario *</label>
+            <input
+              id="u-nombre"
+              type="text"
+              class="form-control"
+              formControlName="nombre_usuario"
+              placeholder="Ej. ana_editora"
+            />
+          </div>
+
+          <div class="field">
+            <label for="u-correo">Correo electrónico *</label>
+            <input
+              id="u-correo"
+              type="email"
+              class="form-control"
+              formControlName="correo"
+              placeholder="ana@yoye.com"
+            />
+          </div>
+
+          <div class="field">
+            <label for="u-pass">
+              {{ editingUser() ? 'Nueva contraseña (opcional)' : 'Contraseña * (mín. 6 caracteres)' }}
+            </label>
+            <input
+              id="u-pass"
+              type="password"
+              class="form-control"
+              formControlName="contrasena"
+              [placeholder]="editingUser() ? 'Dejar vacío para mantener la actual' : 'Mínimo 6 caracteres'"
+            />
+          </div>
+
+          @if (!editingUser()) {
+            <div class="field">
+              <label>Roles iniciales (mín. 1) *</label>
+              <div class="roles-check-list">
+                @for (role of roles(); track role.id) {
+                  <label class="role-check-item">
+                    <input
+                      type="checkbox"
+                      [checked]="isCreateRoleSelected(role.id)"
+                      (change)="toggleCreateRole(role.id)"
+                    />
+                    <div>
+                      <strong>{{ role.codigo }}</strong>
+                      @if (role.descripcion) {
+                        <span>{{ role.descripcion }}</span>
+                      }
+                    </div>
+                  </label>
+                }
+              </div>
+            </div>
+          }
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="saving()"
+              (click)="closeUserModal()"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Guardando...' : 'Guardar usuario' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Gestionar Roles (PUT /usuarios/:id/roles) -->
+  @if (roleModalUser(); as target) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="modal-card glass-panel">
+        <h3>Gestionar roles de {{ target.nombre_usuario }}</h3>
+        <p class="modal-hint">
+          Marca los roles activos y desmarca los que desees retirar (debe quedar mínimo 1 rol).
+        </p>
+
+        <div class="roles-check-list">
+          @for (role of roles(); track role.id) {
+            <label class="role-check-item">
+              <input
+                type="checkbox"
+                [checked]="isRoleChecked(role.id)"
+                (change)="toggleRoleSelection(role.id)"
+              />
+              <div>
+                <strong>{{ role.codigo }}</strong>
+                @if (role.descripcion) {
+                  <span>{{ role.descripcion }}</span>
+                }
+              </div>
+            </label>
+          }
+        </div>
+
+        @if (selectedRoleIds().length === 0) {
+          <p class="inline-warn">Selecciona al menos 1 rol para guardar.</p>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="closeRolesModal()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="saving() || selectedRoleIds().length === 0"
+            (click)="saveUserRoles()"
+          >
+            {{ saving() ? 'Guardando...' : 'Actualizar roles' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

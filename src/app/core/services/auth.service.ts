@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthApiResponse, AuthResult, AuthUser, LoginRequest } from '../models/auth.model';
 
+const WEB_ALLOWED_ROLES = new Set(['ADMIN', 'EDITOR']);
+
 @Injectable({
   providedIn: 'root',
 })
@@ -21,33 +23,77 @@ export class AuthService {
   public readonly token = this._token.asReadonly();
   public readonly isLoading = this._isLoading.asReadonly();
   public readonly error = this._error.asReadonly();
+
+  public readonly canAccessWeb = computed<boolean>(() => this.checkWebAccess(this._currentUser()));
+
   public readonly isAuthenticated = computed<boolean>(
-    () => this._currentUser() !== null && Boolean(this._token()),
+    () => this._currentUser() !== null && Boolean(this._token()) && this.canAccessWeb(),
   );
+
+  public readonly isAdmin = computed<boolean>(() => this.hasRole('ADMIN'));
+  public readonly isEditor = computed<boolean>(() => this.hasRole('EDITOR'));
+
+  public hasRole(roleCode: string): boolean {
+    const target = roleCode.trim().toUpperCase();
+    return (this._currentUser()?.roles ?? []).some(
+      (r) => String(r).trim().toUpperCase() === target,
+    );
+  }
+
+  public checkWebAccess(user: AuthUser | null): boolean {
+    if (!user) {
+      return false;
+    }
+    if (typeof user.puede_acceder_web === 'boolean') {
+      return user.puede_acceder_web;
+    }
+    return (user.roles ?? []).some((r) => WEB_ALLOWED_ROLES.has(String(r).trim().toUpperCase()));
+  }
 
   public async login(credentials: LoginRequest): Promise<AuthResult> {
     this._isLoading.set(true);
     this._error.set(null);
 
     try {
+      const rawIdentifier = credentials.correo.trim();
+      const normalized = rawIdentifier.includes('@')
+        ? rawIdentifier.toLowerCase()
+        : rawIdentifier;
+
       const response = await firstValueFrom(
         this.http.post<AuthApiResponse>(`${environment.apiUrl}/auth/login`, {
-          correo: credentials.correo.trim().toLowerCase(),
+          identificador: normalized,
+          correo: normalized,
           contrasena: credentials.contrasena,
+          origen: 'web',
         }),
       );
 
-      this.persistSession(response.usuario, response.token);
+      if (response.usuario?.puede_acceder_web !== true && !this.checkWebAccess(response.usuario)) {
+        const deniedMsg =
+          'Acceso denegado: el Estudio Web está restringido a cuentas con rol ADMIN o EDITOR.';
+        this.logout();
+        this._error.set(deniedMsg);
+        return { success: false, message: deniedMsg };
+      }
+
+      const normalizedUser: AuthUser = {
+        ...response.usuario,
+        roles: Array.isArray(response.usuario.roles) ? response.usuario.roles : [],
+        puede_acceder_web: response.usuario.puede_acceder_web === true,
+      };
+
+      this.persistSession(normalizedUser, response.token);
 
       return {
         success: true,
         message: response.message || 'Sesión iniciada correctamente.',
-        user: response.usuario,
+        user: normalizedUser,
       };
     } catch (error: unknown) {
       const message = this.extractError(
         error,
-        'No se pudo iniciar sesión. Verifica tus credenciales o la conexión con el backend.',
+        'No se pudo iniciar sesión. Verifica tus credenciales o tus permisos de acceso web.',
       );
       this._error.set(message);
       return { success: false, message };
@@ -85,7 +131,9 @@ export class AuthService {
     }
     try {
       const raw = localStorage.getItem(this.USER_KEY);
-      return raw ? (JSON.parse(raw) as AuthUser) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as AuthUser;
+      return parsed;
     } catch {
       return null;
     }
@@ -111,8 +159,11 @@ export class AuthService {
       if (payload && typeof payload === 'object') {
         return payload.message || payload.error || fallback;
       }
+      if (error.status === 403) {
+        return 'No tienes permisos para ingresar al Estudio Web (se requiere rol ADMIN o EDITOR).';
+      }
       if (error.status === 0) {
-        return 'No se pudo conectar con yoyeBack en http://localhost:3000.';
+        return 'No se pudo conectar con yoyeBack. Verifica que el servidor esté activo.';
       }
       return error.message || fallback;
     }

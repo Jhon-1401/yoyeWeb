@@ -11,7 +11,11 @@ import {
   CategoryItem,
   GuidedStoryBlocks,
 } from '../../../core/models/book.model';
-import { MAX_CHARS_PER_PAGE, paginateStoryText } from '../../../core/utils/pagination.util';
+import {
+  MAX_CHARS_PER_PAGE,
+  joinStoryPages,
+  paginateStoryText,
+} from '../../../core/utils/pagination.util';
 
 export type EditorMode = 'libre' | 'guiado';
 
@@ -38,6 +42,7 @@ export class BookEditorPage implements OnInit {
   public readonly saving = signal<boolean>(false);
   public readonly errorMessage = signal<string | null>(null);
   public readonly successMessage = signal<string | null>(null);
+  public readonly coverPreviewError = signal<boolean>(false);
 
   public readonly categories = signal<CategoryItem[]>([]);
   public readonly statuses = signal<BookStatusItem[]>([]);
@@ -71,7 +76,7 @@ export class BookEditorPage implements OnInit {
       .join('\n\n');
   });
 
-  /** Paginación en vivo replicando el máximo de 650 caracteres por página de yoyeBack */
+  /** Paginación en vivo replicando el máximo de 350 caracteres por página de yoyeBack */
   public readonly previewPages = computed<string[]>(() =>
     paginateStoryText(this.composedText(), MAX_CHARS_PER_PAGE),
   );
@@ -86,6 +91,10 @@ export class BookEditorPage implements OnInit {
   public async ngOnInit(): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
+
+    this.form.controls.imagen_portada.valueChanges.subscribe(() => {
+      this.coverPreviewError.set(false);
+    });
 
     try {
       const idParam = this.route.snapshot.paramMap.get('id');
@@ -122,14 +131,7 @@ export class BookEditorPage implements OnInit {
 
   private async loadExistingBook(id: number): Promise<void> {
     const book = await this.booksService.getBookById(id);
-
-    const orderedPages = [...(book.paginas ?? [])].sort(
-      (a, b) => (a.numero_pagina ?? 0) - (b.numero_pagina ?? 0),
-    );
-    const fullText = orderedPages
-      .map((page) => page.contenido?.trim() ?? '')
-      .filter(Boolean)
-      .join('\n\n');
+    const fullText = joinStoryPages(book.paginas);
 
     this.form.patchValue({
       titulo: book.titulo ?? '',
@@ -139,9 +141,23 @@ export class BookEditorPage implements OnInit {
       link_audio: book.link_audio ?? '',
     });
 
-    this.selectedCategoryIds.set((book.categorias ?? []).map((cat) => cat.id));
+    const catIds = (book.categorias ?? [])
+      .map((cat) => (typeof cat === 'object' && cat ? cat.id : NaN))
+      .filter((cid): cid is number => Number.isFinite(cid));
+    this.selectedCategoryIds.set(catIds);
     this.freeText.set(fullText);
     this.guidedBlocks.set(this.splitTextIntoGuidedBlocks(fullText));
+  }
+
+  public clearOptionalField(fieldName: 'imagen_portada' | 'link_audio'): void {
+    this.form.controls[fieldName].setValue('');
+    if (fieldName === 'imagen_portada') {
+      this.coverPreviewError.set(false);
+    }
+  }
+
+  public onCoverPreviewError(): void {
+    this.coverPreviewError.set(true);
   }
 
   public switchMode(nextMode: EditorMode): void {
@@ -150,10 +166,8 @@ export class BookEditorPage implements OnInit {
     }
 
     if (nextMode === 'libre') {
-      // Preserva íntegramente lo escrito en Modo Guiado al pasar a Modo Libre
       this.freeText.set(this.composedText());
     } else {
-      // Distribuye lo escrito en Modo Libre en los 3 bloques sin perder texto
       const current = this.freeText();
       if (current.trim()) {
         this.guidedBlocks.set(this.splitTextIntoGuidedBlocks(current));
@@ -206,12 +220,16 @@ export class BookEditorPage implements OnInit {
 
     try {
       const raw = this.form.getRawValue();
+      const trimmedCover = raw.imagen_portada.trim();
+      const trimmedAudio = raw.link_audio.trim();
+
       const payload: BookPayload = {
         titulo: raw.titulo.trim(),
         texto,
         autor: raw.autor.trim() || undefined,
-        imagen_portada: raw.imagen_portada.trim() || undefined,
-        link_audio: raw.link_audio.trim() || undefined,
+        // En edición enviamos `null` explícito cuando se deja vacío para guardar NULL en BD
+        imagen_portada: trimmedCover ? trimmedCover : null,
+        link_audio: trimmedAudio ? trimmedAudio : null,
         estado_id: Number(raw.estado_id) || undefined,
         categoria_ids: this.selectedCategoryIds(),
       };

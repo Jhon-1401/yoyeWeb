@@ -1,14 +1,20 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   BookItem,
   BookPayload,
   BookSaveResponse,
+  BooksQueryParams,
   BookStatusItem,
   CategoryItem,
+  ChangeBookStatusPayload,
+  ChangeBookStatusResponse,
+  PaginatedBooksResponse,
 } from '../models/book.model';
+
+export const MAX_CATALOG_PAGE_SIZE = 10;
 
 @Injectable({
   providedIn: 'root',
@@ -27,9 +33,65 @@ export class BooksService {
     return Array.isArray(items) ? items : [];
   }
 
-  public async getBooks(): Promise<BookItem[]> {
-    const items = await firstValueFrom(this.http.get<BookItem[]>(`${this.baseUrl}/libros`));
-    return Array.isArray(items) ? items : [];
+  public async getBooksPaginated(query: BooksQueryParams = {}): Promise<PaginatedBooksResponse> {
+    const page = Math.max(1, query.page ?? 1);
+    const pageSize = Math.min(MAX_CATALOG_PAGE_SIZE, Math.max(1, query.pageSize ?? MAX_CATALOG_PAGE_SIZE));
+
+    let params = new HttpParams()
+      .set('paginated', 'true')
+      .set('page', String(page))
+      .set('pageSize', String(pageSize));
+
+    if (query.search?.trim()) {
+      params = params.set('search', query.search.trim());
+    }
+    if (query.estado?.trim() && query.estado.trim().toUpperCase() !== 'TODOS') {
+      params = params.set('estado', query.estado.trim().toUpperCase());
+    }
+    if (query.categoria_id && Number.isFinite(query.categoria_id) && query.categoria_id > 0) {
+      params = params.set('categoria_id', String(query.categoria_id));
+    }
+    if (query.mios) {
+      params = params.set('mios', 'true');
+    }
+    if (query.incluirPaginas) {
+      params = params.set('incluirPaginas', 'true');
+    }
+
+    const raw = await firstValueFrom(
+      this.http.get<PaginatedBooksResponse | BookItem[]>(`${this.baseUrl}/libros`, { params }),
+    );
+
+    if (Array.isArray(raw)) {
+      const sliced = raw.slice(0, pageSize);
+      return {
+        items: sliced,
+        pagination: {
+          page,
+          pageSize,
+          total: raw.length,
+          totalPages: Math.max(1, Math.ceil(raw.length / pageSize)),
+          hasMore: raw.length > page * pageSize,
+        },
+      };
+    }
+
+    const items = Array.isArray(raw?.items) ? raw.items : [];
+    const total = Number(raw?.pagination?.total ?? items.length);
+    const totalPages = Number(
+      raw?.pagination?.totalPages ?? Math.max(1, Math.ceil(total / pageSize)),
+    );
+
+    return {
+      items,
+      pagination: {
+        page: Number(raw?.pagination?.page ?? page),
+        pageSize: Number(raw?.pagination?.pageSize ?? pageSize),
+        total,
+        totalPages,
+        hasMore: Boolean(raw?.pagination?.hasMore),
+      },
+    };
   }
 
   public async getBookById(id: number): Promise<BookItem> {
@@ -43,6 +105,15 @@ export class BooksService {
   public async updateBook(id: number, payload: BookPayload): Promise<BookSaveResponse> {
     return firstValueFrom(
       this.http.put<BookSaveResponse>(`${this.baseUrl}/libros/${id}`, payload),
+    );
+  }
+
+  public async cambiarEstado(
+    id: number,
+    payload: ChangeBookStatusPayload,
+  ): Promise<ChangeBookStatusResponse> {
+    return firstValueFrom(
+      this.http.patch<ChangeBookStatusResponse>(`${this.baseUrl}/libros/${id}/estado`, payload),
     );
   }
 

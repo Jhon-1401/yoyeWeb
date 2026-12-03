@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -34,6 +34,22 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/books/book-editor/book-editor.page').then((m) => m.BookEditorPage),
     title: 'Editar cuento — YEYE Lee Estudio',
+  },
+  {
+    path: 'admin/usuarios',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () =>
+      import('./features/admin/users/admin-users.page').then((m) => m.AdminUsersPage),
+    title: 'Usuarios — Administración YEYE Lee',
+  },
+  {
+    path: 'admin/categorias',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () =>
+      import('./features/admin/categories/admin-categories.page').then(
+        (m) => m.AdminCategoriesPage,
+      ),
+    title: 'Categorías — Administración YEYE Lee',
   },
   {
     path: '**',

@@ -3,6 +3,7 @@ export interface CategoryItem {
   codigo: string;
   nombre: string;
   descripcion?: string | null;
+  indicadorHabilitado?: number;
 }
 
 export interface BookStatusItem {
@@ -25,19 +26,43 @@ export interface BookItem {
   imagen_portada: string | null;
   link_audio: string | null;
   calificacion_promedio?: number | null;
+  total_resenas?: number | null;
   estado_id: number;
   estado_codigo?: string;
   indicadorHabilitado?: number;
-  categorias?: CategoryItem[];
+  categorias?: Array<CategoryItem | string>;
   paginas?: BookPageItem[];
+}
+
+export interface PaginatedMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface PaginatedBooksResponse {
+  items: BookItem[];
+  pagination: PaginatedMeta;
+}
+
+export interface BooksQueryParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  estado?: string;
+  categoria_id?: number;
+  mios?: boolean;
+  incluirPaginas?: boolean;
 }
 
 export interface BookPayload {
   titulo: string;
   texto: string;
   autor?: string;
-  imagen_portada?: string;
-  link_audio?: string;
+  imagen_portada?: string | null;
+  link_audio?: string | null;
   estado_id?: number;
   categoria_ids?: number[];
 }
@@ -45,6 +70,22 @@ export interface BookPayload {
 export interface BookSaveResponse {
   message: string;
   libro: BookItem;
+}
+
+export interface ChangeBookStatusPayload {
+  estado_id?: number;
+  estado_codigo?: string;
+}
+
+export interface ChangeBookStatusResponse {
+  message: string;
+  libro: {
+    id: number;
+    titulo: string;
+    estado_id: number;
+    estado_codigo: string;
+    estado_descripcion?: string | null;
+  };
 }
 
 export interface GuidedStoryBlocks {

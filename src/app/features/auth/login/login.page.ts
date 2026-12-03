@@ -20,7 +20,7 @@ export class LoginPage {
   public readonly errorMessage = signal<string | null>(null);
 
   public readonly loginForm = this.fb.nonNullable.group({
-    correo: ['', [Validators.required, Validators.email]],
+    correo: ['', [Validators.required]],
     contrasena: ['', [Validators.required, Validators.minLength(6)]],
   });
 
@@ -31,7 +31,7 @@ export class LoginPage {
   public async onSubmit(): Promise<void> {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
-      this.errorMessage.set('Completa un correo válido y una contraseña de al menos 6 caracteres.');
+      this.errorMessage.set('Ingresa tu correo o usuario y una contraseña de al menos 6 caracteres.');
       return;
     }
 

@@ -160,6 +160,38 @@
   }
 }
 
+.clearable-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .form-control {
+    padding-right: 2.2rem;
+  }
+
+  .clear-field-btn {
+    position: absolute;
+    right: 0.55rem;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    font-size: 1rem;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+    }
+  }
+}
+
 .categories-picker {
   display: flex;
   flex-wrap: wrap;
