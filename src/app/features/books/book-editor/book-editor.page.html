@@ -93,7 +93,7 @@
             </div>
           </div>
 
-          <div class="field-row three-cols">
+          <div class="field-row two-cols">
             <div class="field">
               <label for="estado_id">Estado editorial *</label>
               <select id="estado_id" class="form-control" formControlName="estado_id">
@@ -104,71 +104,134 @@
             </div>
 
             <div class="field">
-              <label for="imagen_portada">URL de portada (opcional)</label>
-              <div class="clearable-input">
-                <input
-                  id="imagen_portada"
-                  type="text"
-                  class="form-control"
-                  formControlName="imagen_portada"
-                  placeholder="Dejar vacío para sin portada o https://..."
-                />
-                @if (form.controls.imagen_portada.value) {
+              <label>Categorías</label>
+              <div class="categories-picker">
+                @for (cat of categories(); track cat.id) {
                   <button
                     type="button"
-                    class="clear-field-btn"
-                    title="Limpiar URL de portada"
-                    aria-label="Limpiar URL de portada"
-                    (click)="clearOptionalField('imagen_portada')"
+                    class="cat-toggle"
+                    [class.selected]="isCategorySelected(cat.id)"
+                    (click)="toggleCategory(cat.id)"
                   >
-                    ×
+                    {{ cat.nombre }}
                   </button>
                 }
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="link_audio">URL de audio (opcional)</label>
-              <div class="clearable-input">
-                <input
-                  id="link_audio"
-                  type="text"
-                  class="form-control"
-                  formControlName="link_audio"
-                  placeholder="Dejar vacío para sin audio o https://..."
-                />
-                @if (form.controls.link_audio.value) {
-                  <button
-                    type="button"
-                    class="clear-field-btn"
-                    title="Limpiar URL de audio"
-                    aria-label="Limpiar URL de audio"
-                    (click)="clearOptionalField('link_audio')"
-                  >
-                    ×
-                  </button>
+                @if (categories().length === 0) {
+                  <span class="muted-note">No hay categorías disponibles en el servidor.</span>
                 }
               </div>
             </div>
           </div>
 
-          <div class="field">
-            <label>Categorías</label>
-            <div class="categories-picker">
-              @for (cat of categories(); track cat.id) {
-                <button
-                  type="button"
-                  class="cat-toggle"
-                  [class.selected]="isCategorySelected(cat.id)"
-                  (click)="toggleCategory(cat.id)"
-                >
-                  {{ cat.nombre }}
-                </button>
+          <!-- Panel multimedia: portada (genérica o subida) + narración en audio -->
+          <div class="media-grid">
+            <section class="media-box">
+              <div class="media-title">
+                <span>Portada del cuento</span>
+                <small>JPG, PNG, WebP · ≤ 2 MB</small>
+              </div>
+
+              <div class="media-cover-row">
+                <div class="media-thumb">
+                  @if (!coverPreviewError() && coverSrc(); as src) {
+                    <img [src]="src" alt="" (error)="onCoverPreviewError()" />
+                  } @else {
+                    <div class="media-thumb-fallback" aria-hidden="true">📖</div>
+                  }
+                </div>
+
+                <div class="media-controls">
+                  <button
+                    type="button"
+                    class="media-btn media-btn-primary"
+                    [disabled]="coverProcessing()"
+                    (click)="openCoverPicker()"
+                  >
+                    🖼️ Elegir portada
+                  </button>
+
+                  <button
+                    type="button"
+                    class="media-btn"
+                    [disabled]="coverProcessing()"
+                    (click)="coverFileInput.click()"
+                  >
+                    {{ uploadingCover() ? 'Subiendo...' : '⬆️ Subir imagen' }}
+                  </button>
+
+                  <div class="media-status">
+                    @if (genericCoverLabel()) {
+                      <span class="media-chip">Genérica · {{ genericCoverLabel() }}</span>
+                    } @else if (coverSrc()) {
+                      <span class="media-chip">Imagen subida</span>
+                    } @else {
+                      <span class="media-chip muted">Sin portada</span>
+                    }
+
+                    @if (coverSrc()) {
+                      <button
+                        type="button"
+                        class="media-link"
+                        [disabled]="coverProcessing()"
+                        (click)="clearCover()"
+                      >
+                        {{ removingCover() ? 'Quitando...' : 'Quitar' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <input
+                #coverFileInput
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                (change)="onCoverFileSelected($event)"
+              />
+            </section>
+
+            <section class="media-box">
+              <div class="media-title">
+                <span>Narración en audio</span>
+                <small>MP3, M4A, WAV, OGG · ≤ 20 MB</small>
+              </div>
+
+              <button
+                type="button"
+                class="media-btn media-btn-audio"
+                [disabled]="audioProcessing()"
+                (click)="audioFileInput.click()"
+              >
+                🎵 {{ uploadingAudio() ? 'Subiendo audio...' : 'Cargar audio' }}
+              </button>
+
+              @if (audioSrc(); as audioUrl) {
+                <div class="media-audio-preview">
+                  <audio controls preload="metadata" [src]="audioUrl"></audio>
+                  <button
+                    type="button"
+                    class="media-link"
+                    [disabled]="audioProcessing()"
+                    (click)="clearAudio()"
+                  >
+                    {{ removingAudio() ? 'Quitando...' : 'Quitar audio' }}
+                  </button>
+                </div>
+              } @else {
+                <p class="media-hint">
+                  Si no cargas audio, la app móvil usará lectura por voz (TTS) como respaldo.
+                </p>
               }
-              @if (categories().length === 0) {
-                <span class="muted-note">No hay categorías disponibles en el servidor.</span>
-              }
-            </div>
+
+              <input
+                #audioFileInput
+                type="file"
+                accept=".mp3,.m4a,.aac,.ogg,.wav,audio/*"
+                hidden
+                (change)="onAudioFileSelected($event)"
+              />
+            </section>
           </div>
         </form>
 
@@ -249,14 +312,10 @@
           </span>
         </div>
 
-        @if (form.controls.imagen_portada.value.trim() && !coverPreviewError()) {
+        @if (!coverPreviewError() && coverSrc(); as src) {
           <div class="cover-preview">
-            <img
-              [src]="form.controls.imagen_portada.value.trim()"
-              alt=""
-              (error)="onCoverPreviewError()"
-            />
-            <span>Portada configurada</span>
+            <img [src]="src" alt="" (error)="onCoverPreviewError()" />
+            <span>{{ genericCoverLabel() ? 'Portada genérica · ' + genericCoverLabel() : 'Portada configurada' }}</span>
           </div>
         }
 
@@ -278,6 +337,62 @@
           </div>
         }
       </aside>
+    </div>
+  }
+
+  @if (showCoverPicker()) {
+    <div class="cover-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cover-modal-title">
+      <div class="cover-picker-modal glass-panel">
+        <div class="cover-picker-head">
+          <div>
+            <h3 id="cover-modal-title">Elige una portada genérica</h3>
+            <p>Proporción 2:3 · Lista para cualquier título</p>
+          </div>
+          <button
+            type="button"
+            class="cover-picker-close"
+            aria-label="Cerrar selector de portadas"
+            (click)="closeCoverPicker()"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="cover-picker-grid">
+          @for (cover of genericCovers; track cover.file) {
+            <button
+              type="button"
+              class="cover-option"
+              [class.selected]="isPendingCover(cover.file)"
+              (click)="selectPendingGenericCover(cover.file)"
+            >
+              <span class="cover-option-art">
+                <img [src]="'portadas/' + cover.file" [alt]="cover.label" />
+                @if (isPendingCover(cover.file)) {
+                  <span class="cover-option-check">✓</span>
+                }
+              </span>
+              <span class="cover-option-label">
+                <span class="cover-option-dot" [style.background]="cover.accent"></span>
+                {{ cover.label }}
+              </span>
+            </button>
+          }
+        </div>
+
+        <p class="cover-picker-note">
+          Si tenías una imagen subida, esta la reemplazará al guardar.
+        </p>
+
+        <div class="cover-picker-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeCoverPicker()">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-primary" (click)="confirmGenericCover()">
+            Usar portada
+          </button>
+        </div>
+      </div>
     </div>
   }
 </div>

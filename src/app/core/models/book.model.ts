@@ -24,6 +24,7 @@ export interface BookItem {
   autor: string | null;
   numero_paginas: number;
   imagen_portada: string | null;
+  imagen_portada_generica?: string | null;
   link_audio: string | null;
   calificacion_promedio?: number | null;
   total_resenas?: number | null;
@@ -62,6 +63,7 @@ export interface BookPayload {
   texto: string;
   autor?: string;
   imagen_portada?: string | null;
+  imagen_portada_generica?: string | null;
   link_audio?: string | null;
   estado_id?: number;
   categoria_ids?: number[];
@@ -86,6 +88,13 @@ export interface ChangeBookStatusResponse {
     estado_codigo: string;
     estado_descripcion?: string | null;
   };
+}
+
+export interface BookMediaResponse {
+  message: string;
+  imagen_portada?: string | null;
+  link_audio?: string | null;
+  libro?: BookItem;
 }
 
 export interface GuidedStoryBlocks {

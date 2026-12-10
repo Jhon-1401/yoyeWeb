@@ -3,14 +3,22 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { startWith } from 'rxjs';
 import { BooksService } from '../../../core/services/books.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
+  BookItem,
   BookPayload,
   BookStatusItem,
   CategoryItem,
   GuidedStoryBlocks,
 } from '../../../core/models/book.model';
+import {
+  GENERIC_COVERS,
+  getGenericCoverLabel,
+  resolveCoverUrl,
+} from '../../../core/utils/cover.util';
 import {
   MAX_CHARS_PER_PAGE,
   joinStoryPages,
@@ -18,6 +26,9 @@ import {
 } from '../../../core/utils/pagination.util';
 
 export type EditorMode = 'libre' | 'guiado';
+
+const MAX_COVER_BYTES = 2 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 
 @Component({
   selector: 'app-book-editor-page',
@@ -44,6 +55,21 @@ export class BookEditorPage implements OnInit {
   public readonly successMessage = signal<string | null>(null);
   public readonly coverPreviewError = signal<boolean>(false);
 
+  /** Portadas genéricas y modal compacta 3×2 */
+  public readonly genericCovers = GENERIC_COVERS;
+  public readonly showCoverPicker = signal<boolean>(false);
+  public readonly pendingGenericCover = signal<string | null>(null);
+  public readonly uploadingCover = signal<boolean>(false);
+  public readonly uploadingAudio = signal<boolean>(false);
+  public readonly removingCover = signal<boolean>(false);
+  public readonly removingAudio = signal<boolean>(false);
+  public readonly coverProcessing = computed<boolean>(
+    () => this.uploadingCover() || this.removingCover(),
+  );
+  public readonly audioProcessing = computed<boolean>(
+    () => this.uploadingAudio() || this.removingAudio(),
+  );
+
   public readonly categories = signal<CategoryItem[]>([]);
   public readonly statuses = signal<BookStatusItem[]>([]);
   public readonly selectedCategoryIds = signal<number[]>([]);
@@ -61,7 +87,31 @@ export class BookEditorPage implements OnInit {
     autor: [''],
     estado_id: [0, [Validators.required]],
     imagen_portada: [''],
+    imagen_portada_generica: [''],
     link_audio: [''],
+  });
+
+  /** Snapshot reactivo del formulario para previsualizar portada y audio. */
+  private readonly formValue = toSignal(
+    this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() },
+  );
+
+  public readonly coverSrc = computed<string | null>(() => {
+    const value = this.formValue();
+    return resolveCoverUrl(value.imagen_portada, value.imagen_portada_generica);
+  });
+
+  public readonly genericCoverLabel = computed<string>(() => {
+    const value = this.formValue();
+    return value.imagen_portada_generica
+      ? getGenericCoverLabel(value.imagen_portada_generica)
+      : '';
+  });
+
+  public readonly audioSrc = computed<string | null>(() => {
+    const value = (this.formValue().link_audio ?? '').trim();
+    return value ? value : null;
   });
 
   /** Texto unificado del cuento (sea en Modo Libre o compuesto desde Modo Guiado) */
@@ -138,8 +188,10 @@ export class BookEditorPage implements OnInit {
       autor: book.autor ?? '',
       estado_id: book.estado_id ?? this.statuses()[0]?.id ?? 0,
       imagen_portada: book.imagen_portada ?? '',
+      imagen_portada_generica: book.imagen_portada_generica ?? '',
       link_audio: book.link_audio ?? '',
     });
+    this.coverPreviewError.set(false);
 
     const catIds = (book.categorias ?? [])
       .map((cat) => (typeof cat === 'object' && cat ? cat.id : NaN))
@@ -158,6 +210,218 @@ export class BookEditorPage implements OnInit {
 
   public onCoverPreviewError(): void {
     this.coverPreviewError.set(true);
+  }
+
+  // ============================================================
+  // Portadas genéricas (modal compacta 3×2) + subida de archivos
+  // ============================================================
+
+  public openCoverPicker(): void {
+    this.pendingGenericCover.set(this.form.controls.imagen_portada_generica.value.trim() || null);
+    this.showCoverPicker.set(true);
+  }
+
+  public closeCoverPicker(): void {
+    this.showCoverPicker.set(false);
+  }
+
+  public selectPendingGenericCover(file: string): void {
+    this.pendingGenericCover.set(file);
+  }
+
+  public isPendingCover(file: string): boolean {
+    return this.pendingGenericCover() === file;
+  }
+
+  public confirmGenericCover(): void {
+    const file = this.pendingGenericCover();
+    if (!file) {
+      this.showCoverPicker.set(false);
+      return;
+    }
+    this.form.patchValue({ imagen_portada: '', imagen_portada_generica: file });
+    this.coverPreviewError.set(false);
+    this.showCoverPicker.set(false);
+    this.successMessage.set(
+      'Portada genérica seleccionada. Recuerda guardar el cuento para confirmarla.',
+    );
+  }
+
+  public async clearCover(): Promise<void> {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    const currentUrl = this.form.controls.imagen_portada.value.trim();
+    const id = this.bookId();
+
+    if (currentUrl && id !== null) {
+      this.removingCover.set(true);
+      try {
+        await this.booksService.deleteCover(id);
+      } catch (error) {
+        this.errorMessage.set(this.extractMediaError(error));
+        return;
+      } finally {
+        this.removingCover.set(false);
+      }
+    }
+
+    this.form.patchValue({ imagen_portada: '', imagen_portada_generica: '' });
+    this.coverPreviewError.set(false);
+    this.successMessage.set('Portada quitada. Guarda el cuento para confirmar el cambio.');
+  }
+
+  public async onCoverFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      this.errorMessage.set('La portada debe ser una imagen JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > MAX_COVER_BYTES) {
+      this.errorMessage.set('La imagen supera el máximo permitido de 2 MB.');
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.uploadingCover.set(true);
+
+    try {
+      const id = await this.ensureBookForMedia();
+      if (id === null) {
+        return;
+      }
+      const response = await this.booksService.uploadCover(id, file);
+      const uploadedUrl = response.imagen_portada ?? response.libro?.imagen_portada ?? '';
+      this.form.patchValue({ imagen_portada: uploadedUrl, imagen_portada_generica: '' });
+      this.coverPreviewError.set(false);
+      this.successMessage.set(response.message || 'Portada subida correctamente.');
+    } catch (error) {
+      this.errorMessage.set(this.extractMediaError(error));
+    } finally {
+      this.uploadingCover.set(false);
+    }
+  }
+
+  public async onAudioFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+
+    if (!/^audio\//i.test(file.type) && !/\.(mp3|m4a|aac|ogg|wav)$/i.test(file.name)) {
+      this.errorMessage.set('El audio debe ser MP3, M4A, AAC, OGG o WAV.');
+      return;
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      this.errorMessage.set('El audio supera el máximo permitido de 20 MB.');
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.uploadingAudio.set(true);
+
+    try {
+      const id = await this.ensureBookForMedia();
+      if (id === null) {
+        return;
+      }
+      const response = await this.booksService.uploadAudio(id, file);
+      const audioUrl = response.link_audio ?? response.libro?.link_audio ?? '';
+      this.form.patchValue({ link_audio: audioUrl });
+      this.successMessage.set(response.message || 'Narración cargada correctamente.');
+    } catch (error) {
+      this.errorMessage.set(this.extractMediaError(error));
+    } finally {
+      this.uploadingAudio.set(false);
+    }
+  }
+
+  public async clearAudio(): Promise<void> {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    const currentUrl = this.form.controls.link_audio.value.trim();
+    const id = this.bookId();
+
+    if (currentUrl && id !== null) {
+      this.removingAudio.set(true);
+      try {
+        await this.booksService.deleteAudio(id);
+      } catch (error) {
+        this.errorMessage.set(this.extractMediaError(error));
+        return;
+      } finally {
+        this.removingAudio.set(false);
+      }
+    }
+
+    this.form.patchValue({ link_audio: '' });
+    this.successMessage.set('Narración quitada. Guarda el cuento para confirmar el cambio.');
+  }
+
+  /**
+   * Si el libro aún no existe, crea el borrador automáticamente para poder
+   * encadenar `POST /libros/:id/portada` o `POST /libros/:id/audio`.
+   */
+  private async ensureBookForMedia(): Promise<number | null> {
+    if (this.bookId() !== null) {
+      return this.bookId();
+    }
+
+    if (!this.form.controls.titulo.value.trim()) {
+      this.form.controls.titulo.setValue('Cuento sin título');
+    }
+
+    const raw = this.form.getRawValue();
+    const payload: BookPayload = {
+      titulo: raw.titulo.trim(),
+      texto: this.composedText().trim() || 'Borrador en preparación.',
+      autor: raw.autor.trim() || undefined,
+      imagen_portada: raw.imagen_portada.trim() || null,
+      imagen_portada_generica: raw.imagen_portada_generica.trim() || null,
+      link_audio: raw.link_audio.trim() || null,
+      estado_id: Number(raw.estado_id) || undefined,
+      categoria_ids: this.selectedCategoryIds(),
+    };
+
+    const response = await this.booksService.createBook(payload);
+    const newId = response.libro?.id ?? null;
+    if (newId === null) {
+      throw new Error('No se pudo crear el borrador del cuento.');
+    }
+
+    this.bookId.set(newId);
+    this.successMessage.set('Borrador creado automáticamente para adjuntar el archivo.');
+    return newId;
+  }
+
+  private extractMediaError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error as { message?: string; error?: string } | string | null;
+      if (typeof body === 'string' && body.trim()) {
+        return body;
+      }
+      if (body && typeof body === 'object' && (body.message || body.error)) {
+        return body.message || body.error!;
+      }
+      if (error.status === 503) {
+        return 'El almacenamiento de archivos no está disponible. Revisa la configuración de Supabase en yoyeBack.';
+      }
+      if (error.status === 413) {
+        return 'El archivo supera el tamaño máximo permitido por el servidor.';
+      }
+    }
+    return 'No se pudo procesar el archivo multimedia. Verifica tu conexión e inténtalo de nuevo.';
   }
 
   public switchMode(nextMode: EditorMode): void {
@@ -221,14 +485,16 @@ export class BookEditorPage implements OnInit {
     try {
       const raw = this.form.getRawValue();
       const trimmedCover = raw.imagen_portada.trim();
+      const trimmedGeneric = raw.imagen_portada_generica.trim();
       const trimmedAudio = raw.link_audio.trim();
 
       const payload: BookPayload = {
         titulo: raw.titulo.trim(),
         texto,
         autor: raw.autor.trim() || undefined,
-        // En edición enviamos `null` explícito cuando se deja vacío para guardar NULL en BD
+        // Si hay portada genérica, el backend limpia `imagen_portada` (NULL).
         imagen_portada: trimmedCover ? trimmedCover : null,
+        imagen_portada_generica: trimmedGeneric ? trimmedGeneric : null,
         link_audio: trimmedAudio ? trimmedAudio : null,
         estado_id: Number(raw.estado_id) || undefined,
         categoria_ids: this.selectedCategoryIds(),
