@@ -121,6 +121,13 @@ import {
           <div class="modal-card" (click)="$event.stopPropagation()">
             <h2>{{ form.id ? 'Editar hito' : 'Nuevo hito' }}</h2>
 
+            <div class="label-with-help">
+              <span>Tipo de hito</span>
+              <button type="button" class="help-tip" aria-label="Ayuda sobre tipo de hito">
+                ?
+                <span class="help-bubble">Lectura: mide cuentos leídos o días seguidos. Escritura: mide cuentos escritos y aprobados.</span>
+              </button>
+            </div>
             <div class="segmented-control">
               <button
                 type="button"
@@ -142,19 +149,37 @@ import {
 
             <form (ngSubmit)="submitHito()" class="hito-form">
               <label class="form-row">
-                <span>Título *</span>
+                <span class="label-with-help">
+                  <span>Título *</span>
+                  <button type="button" class="help-tip" aria-label="Ayuda sobre título">
+                    ?
+                    <span class="help-bubble">Nombre corto del logro que verá el usuario en su perfil y podios.</span>
+                  </button>
+                </span>
                 <input type="text" [(ngModel)]="form.titulo" name="titulo" required />
               </label>
 
               <label class="form-row">
-                <span>Descripción</span>
+                <span class="label-with-help">
+                  <span>Descripción</span>
+                  <button type="button" class="help-tip" aria-label="Ayuda sobre descripción">
+                    ?
+                    <span class="help-bubble">Explica en una frase qué debe hacer el usuario para completar este hito.</span>
+                  </button>
+                </span>
                 <textarea [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea>
               </label>
 
               <div class="form-grid-2">
                 @if (form.tipo === 'LECTURA') {
                   <label class="form-row">
-                    <span>Métrica</span>
+                    <span class="label-with-help">
+                      <span>Métrica</span>
+                      <button type="button" class="help-tip" aria-label="Ayuda sobre métrica">
+                        ?
+                        <span class="help-bubble">Cuentos leídos cuenta historias terminadas; Días de lectura cuenta días activos.</span>
+                      </button>
+                    </span>
                     <select [(ngModel)]="form.metrica" name="metrica">
                       <option value="CUENTOS">Cuentos leídos</option>
                       <option value="DIAS">Días de lectura</option>
@@ -162,20 +187,38 @@ import {
                   </label>
                 } @else {
                   <label class="form-row">
-                    <span>Métrica</span>
+                    <span class="label-with-help">
+                      <span>Métrica</span>
+                      <button type="button" class="help-tip" aria-label="Ayuda sobre métrica">
+                        ?
+                        <span class="help-bubble">En escritura siempre se cuentan cuentos publicados.</span>
+                      </button>
+                    </span>
                     <input type="text" value="Cuentos escritos" disabled />
                   </label>
                 }
 
                 <label class="form-row">
-                  <span>Meta *</span>
+                  <span class="label-with-help">
+                    <span>Meta *</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre meta">
+                      ?
+                      <span class="help-bubble">Número objetivo (ej. 5 cuentos o 7 días) para completar el hito.</span>
+                    </button>
+                  </span>
                   <input type="number" min="1" [(ngModel)]="form.meta_cantidad" name="meta_cantidad" required />
                 </label>
               </div>
 
               <div class="form-grid-2">
                 <label class="form-row">
-                  <span>Categoría</span>
+                  <span class="label-with-help">
+                    <span>Categoría</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre categoría">
+                      ?
+                      <span class="help-bubble">Limita el hito a un género específico o déjalo en Todas las categorías.</span>
+                    </button>
+                  </span>
                   <select [(ngModel)]="form.categoria_id" name="categoria_id">
                     <option [ngValue]="null">Todas las categorías</option>
                     @for (cat of categories(); track cat.id) {
@@ -185,7 +228,13 @@ import {
                 </label>
 
                 <label class="form-row">
-                  <span>Ícono</span>
+                  <span class="label-with-help">
+                    <span>Ícono</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre ícono">
+                      ?
+                      <span class="help-bubble">Ícono visual que acompaña la tarjeta del hito en la app móvil.</span>
+                    </button>
+                  </span>
                   <select [(ngModel)]="form.icono" name="icono">
                     @for (ic of iconOptions; track ic) {
                       <option [value]="ic">{{ ic }}</option>
@@ -196,13 +245,23 @@ import {
 
               <div class="form-grid-2">
                 <label class="form-row">
-                  <span>Orden</span>
+                  <span class="label-with-help">
+                    <span>Orden</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre orden">
+                      ?
+                      <span class="help-bubble">Posición en la lista (números más pequeños aparecen primero).</span>
+                    </button>
+                  </span>
                   <input type="number" min="0" [(ngModel)]="form.orden" name="orden" />
                 </label>
 
                 <label class="toggle-row">
                   <input type="checkbox" [(ngModel)]="enabledToggle" name="indicadorHabilitado" />
                   <span>Hito habilitado</span>
+                  <button type="button" class="help-tip" aria-label="Ayuda sobre estado habilitado" (click)="$event.preventDefault(); $event.stopPropagation()">
+                    ?
+                    <span class="help-bubble">Si está desactivado, el hito no se muestra ni suma progreso a los usuarios.</span>
+                  </button>
                 </label>
               </div>
 
@@ -309,6 +368,49 @@ import {
     .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #fff4e0; align-self: end; padding-bottom: 8px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
     .empty-state { color: #c8cbe6; font-size: 13px; grid-column: 1 / -1; text-align: center; padding: 24px; }
+    .label-with-help { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #c8cbe6; font-weight: 700; }
+    .help-tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 194, 75, 0.45);
+      background: rgba(255, 194, 75, 0.14);
+      color: #ffc24b;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: help;
+      padding: 0;
+    }
+    .help-bubble {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #0b0d1b;
+      border: 1px solid rgba(255, 244, 224, 0.22);
+      color: #fff4e0;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: left;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 120;
+    }
+    .help-tip:hover .help-bubble,
+    .help-tip:focus .help-bubble,
+    .help-tip:focus-within .help-bubble {
+      opacity: 1;
+    }
   `],
 })
 export class AdminHitosPage implements OnInit {
