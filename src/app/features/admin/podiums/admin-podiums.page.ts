@@ -42,35 +42,53 @@ import {
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Días restantes</span>
-          <strong class="kpi-value">{{ kpis().dias_restantes }}</strong>
+          <strong class="kpi-value accent-gold">{{ kpis().dias_restantes }}</strong>
         </div>
       </section>
 
       <section class="active-seasons-section">
-        <h2>Temporadas activas</h2>
+        <h2 class="section-title">Temporadas activas</h2>
         <div class="seasons-grid">
           @for (season of activeSeasons(); track season.id) {
             <article class="season-card">
               <div class="season-card-head">
-                <span class="badge-type" [class.writing]="season.tipo === 'ESCRITURA'">
-                  {{ season.tipo }}
-                </span>
+                <div class="head-badges">
+                  <span class="badge-type" [class.writing]="season.tipo === 'ESCRITURA'">
+                    {{ season.tipo }}
+                  </span>
+                  <span class="badge-active">ACTIVA</span>
+                  @if (season.hito_requerido_id) {
+                    <span class="badge-req">Requiere hito #{{ season.hito_requerido_id }}</span>
+                  }
+                </div>
                 <span class="badge-days">{{ season.dias_restantes ?? 0 }} días restantes</span>
               </div>
+
               <h3>{{ season.titulo }}</h3>
               @if (season.descripcion) {
                 <p class="season-desc">{{ season.descripcion }}</p>
               }
 
-              <div class="mini-podium">
-                @for (winner of (season.top3 ?? []).slice(0, 3); track winner.puesto) {
-                  <div class="mini-winner">
-                    <span class="rank-pill">{{ winner.puesto }}º</span>
-                    <span class="winner-name">{{ winner.nombre_usuario }}</span>
-                    <span class="winner-pts">{{ winner.puntaje ?? winner.puntaje_final ?? 0 }} pts</span>
+              <div class="mini-podium-stage">
+                @for (winner of getOrderedTop3(season); track winner.puesto) {
+                  <div
+                    class="podium-col"
+                    [class.first]="winner.puesto === 1"
+                    [class.second]="winner.puesto === 2"
+                    [class.third]="winner.puesto === 3"
+                  >
+                    @if (winner.puesto === 1) {
+                      <span class="crown-icon" aria-hidden="true">👑</span>
+                    }
+                    <div class="podium-avatar">{{ getInitial(winner.nombre_usuario) }}</div>
+                    <span class="podium-name">{{ winner.nombre_usuario }}</span>
+                    <span class="podium-pts">{{ winner.puntaje ?? winner.puntaje_final ?? 0 }} pts</span>
+                    <div class="podium-step">
+                      <strong>{{ winner.puesto }}º</strong>
+                    </div>
                   </div>
                 } @empty {
-                  <p class="empty-mini">Sin participantes aún.</p>
+                  <p class="empty-mini">Sin participantes en el podio aún.</p>
                 }
               </div>
 
@@ -78,7 +96,7 @@ import {
                 <button type="button" class="btn-secondary" (click)="openRankingModal(season)">
                   Ver ranking completo
                 </button>
-                <button type="button" class="btn-danger" (click)="confirmCloseSeason(season)">
+                <button type="button" class="btn-gold" (click)="confirmCloseSeason(season)">
                   Cerrar mes y otorgar medallas
                 </button>
               </div>
@@ -90,7 +108,7 @@ import {
       </section>
 
       <section class="history-section">
-        <h2>Temporadas programadas e historial</h2>
+        <h2 class="section-title">Temporadas programadas e historial</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -113,9 +131,14 @@ import {
                   <td>{{ item.fecha_inicio | slice:0:10 }} → {{ item.fecha_fin | slice:0:10 }}</td>
                   <td>
                     @if (item.ganadores?.length) {
-                      @for (g of item.ganadores; track g.puesto) {
-                        <span class="winner-chip">{{ g.puesto }}º {{ g.nombre_usuario }}</span>
-                      }
+                      <div class="winners-row">
+                        @for (g of item.ganadores; track g.puesto) {
+                          <span class="winner-chip">
+                            <span class="medal-dot" [class.gold]="g.puesto === 1" [class.silver]="g.puesto === 2" [class.bronze]="g.puesto === 3"></span>
+                            {{ g.puesto }}º {{ g.nombre_usuario }}
+                          </span>
+                        }
+                      </div>
                     } @else {
                       <span class="muted">—</span>
                     }
@@ -132,12 +155,23 @@ import {
           <div class="modal-card" (click)="$event.stopPropagation()">
             <h2>Nueva temporada mensual</h2>
             <form (ngSubmit)="submitSeason()" class="season-form">
-              <div class="form-row">
-                <label>Tipo</label>
-                <select [(ngModel)]="form.tipo" name="tipo">
-                  <option value="LECTURA">LECTURA</option>
-                  <option value="ESCRITURA">ESCRITURA</option>
-                </select>
+              <div class="segmented-control">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.active]="form.tipo === 'LECTURA'"
+                  (click)="form.tipo = 'LECTURA'"
+                >
+                  Lectura
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  [class.active]="form.tipo === 'ESCRITURA'"
+                  (click)="form.tipo = 'ESCRITURA'"
+                >
+                  Escritura
+                </button>
               </div>
 
               <div class="form-row">
@@ -176,8 +210,8 @@ import {
                 <div class="form-row">
                   <label>Regla de puntaje</label>
                   <select [(ngModel)]="form.modo_puntaje" name="modo_puntaje">
-                    <option value="CANTIDAD">CANTIDAD</option>
-                    <option value="MIXTO">MIXTO</option>
+                    <option value="CANTIDAD">Cantidad</option>
+                    <option value="MIXTO">Mixto</option>
                   </select>
                 </div>
                 <div class="form-row">
@@ -186,7 +220,7 @@ import {
                 </div>
               </div>
 
-              <label class="checkbox-row">
+              <label class="toggle-row">
                 <input type="checkbox" [(ngModel)]="requireMilestone" name="requireMilestone" />
                 <span>Exigir hito previo (ID de hito)</span>
               </label>
@@ -216,9 +250,10 @@ import {
             <div class="ranking-list">
               @for (row of rankingRows(); track row.puesto) {
                 <div class="ranking-row">
+                  <span class="medal-dot" [class.gold]="row.puesto === 1" [class.silver]="row.puesto === 2" [class.bronze]="row.puesto === 3"></span>
                   <strong>{{ row.puesto }}º</strong>
-                  <span>{{ row.nombre_usuario }}</span>
-                  <span>{{ row.puntaje ?? row.puntaje_final ?? 0 }} pts</span>
+                  <span class="rank-name">{{ row.nombre_usuario }}</span>
+                  <span class="rank-pts">{{ row.puntaje ?? row.puntaje_final ?? 0 }} pts</span>
                 </div>
               } @empty {
                 <p class="empty-mini">Sin participantes registrados todavía.</p>
@@ -233,47 +268,126 @@ import {
     </div>
   `,
   styles: [`
-    .podiums-admin-shell { max-width: 1180px; margin: 0 auto; padding: 28px 24px; color: #f8fafc; }
-    .admin-topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-    .back-link { color: #93c5fd; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-block; margin-bottom: 6px; }
-    .admin-topbar h1 { margin: 0; font-size: 26px; }
-    .subtitle { margin: 4px 0 0; color: #94a3b8; font-size: 14px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
-    .kpi-card { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
-    .kpi-label { font-size: 12px; color: #94a3b8; }
-    .kpi-value { font-size: 26px; font-weight: 800; }
-    .seasons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 32px; }
-    .season-card { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-    .season-card-head { display: flex; justify-content: space-between; align-items: center; }
-    .badge-type { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(65, 105, 225, 0.2); color: #93c5fd; }
-    .badge-type.writing { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .badge-days { font-size: 12px; color: #94a3b8; }
-    .season-card h3 { margin: 0; font-size: 18px; }
-    .season-desc { margin: 0; font-size: 13px; color: #cbd5e1; }
-    .mini-podium { display: flex; flex-direction: column; gap: 6px; }
-    .mini-winner { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); font-size: 13px; }
-    .rank-pill { font-weight: 800; color: #fbbf24; }
-    .winner-name { flex: 1; }
-    .season-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
-    .btn-primary, .btn-secondary, .btn-danger { border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
-    .btn-primary { background: #4169e1; color: #fff; }
-    .btn-secondary { background: rgba(148, 163, 184, 0.18); color: #f8fafc; }
-    .btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
-    .table-wrap { overflow-x: auto; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; }
+    :host {
+      display: block;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #0e1021 0%, #14172e 100%);
+      color: #fff4e0;
+      font-family: 'Nunito', 'Segoe UI', sans-serif;
+    }
+    .podiums-admin-shell { max-width: 1200px; margin: 0 auto; padding: 30px 24px; }
+    .admin-topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
+    .back-link { color: #ffc24b; text-decoration: none; font-size: 13px; font-weight: 700; display: inline-block; margin-bottom: 6px; }
+    .admin-topbar h1 { margin: 0; font-size: 28px; font-weight: 800; color: #fff4e0; }
+    .subtitle { margin: 4px 0 0; color: #c8cbe6; font-size: 14px; }
+    .section-title { margin: 0 0 14px; font-size: 18px; font-weight: 800; color: #fff4e0; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .kpi-card {
+      background: #1e2244;
+      border: 1px solid rgba(255, 244, 224, 0.12);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 10px 26px rgba(6, 8, 22, 0.35);
+    }
+    .kpi-label { font-size: 12px; color: #c8cbe6; font-weight: 700; }
+    .kpi-value { font-size: 28px; font-weight: 800; color: #fff4e0; }
+    .kpi-value.accent-gold { color: #ffc24b; }
+
+    .seasons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 32px; }
+    .season-card {
+      background: #1e2244;
+      border: 1px solid rgba(255, 244, 224, 0.12);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 14px 32px rgba(6, 8, 22, 0.38);
+    }
+    .season-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .head-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge-type { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(65, 105, 225, 0.25); color: #93b4ff; }
+    .badge-type.writing { background: rgba(255, 194, 75, 0.2); color: #ffc24b; }
+    .badge-active { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .badge-req { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255, 244, 224, 0.1); color: #c8cbe6; }
+    .badge-days { font-size: 12px; color: #ffc24b; font-weight: 700; }
+    .season-card h3 { margin: 0; font-size: 19px; font-weight: 800; color: #fff4e0; }
+    .season-desc { margin: 0; font-size: 13px; color: #c8cbe6; }
+
+    .mini-podium-stage {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      gap: 10px;
+      padding: 14px 8px 4px;
+      background: rgba(14, 16, 33, 0.45);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 244, 224, 0.08);
+    }
+    .podium-col { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+    .crown-icon { font-size: 16px; line-height: 1; }
+    .podium-avatar {
+      width: 38px; height: 38px; border-radius: 50%; background: #4169e1; color: #fff;
+      font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center;
+    }
+    .podium-col.first .podium-avatar { background: linear-gradient(135deg, #ffc24b, #f59e0b); color: #14172e; width: 44px; height: 44px; }
+    .podium-col.second .podium-avatar { background: #94a3b8; color: #14172e; }
+    .podium-col.third .podium-avatar { background: #d97706; color: #fff; }
+    .podium-name { font-size: 12px; font-weight: 700; color: #fff4e0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .podium-pts { font-size: 11px; color: #c8cbe6; }
+    .podium-step {
+      width: 100%; border-radius: 10px 10px 4px 4px;
+      background: rgba(255, 244, 224, 0.08);
+      border: 1px solid rgba(255, 244, 224, 0.12);
+      display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fff4e0;
+    }
+    .podium-col.first .podium-step { height: 54px; background: linear-gradient(180deg, rgba(255, 194, 75, 0.28), rgba(255, 194, 75, 0.08)); border-color: rgba(255, 194, 75, 0.45); }
+    .podium-col.second .podium-step { height: 40px; }
+    .podium-col.third .podium-step { height: 30px; }
+
+    .season-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+    .btn-primary, .btn-secondary, .btn-gold {
+      border: none; border-radius: 12px; padding: 10px 16px; font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(135deg, #4b74f0, #4169e1); color: #fff; }
+    .btn-secondary { background: rgba(255, 244, 224, 0.1); color: #fff4e0; border: 1px solid rgba(255, 244, 224, 0.14); }
+    .btn-gold { background: linear-gradient(135deg, #ffc24b, #f59e0b); color: #14172e; }
+
+    .table-wrap { overflow-x: auto; background: #1e2244; border: 1px solid rgba(255, 244, 224, 0.12); border-radius: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
-    .winner-chip { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.16); color: #fcd34d; font-size: 12px; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
-    .modal-card { width: 100%; max-width: 520px; background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    th { color: #c8cbe6; font-weight: 700; padding: 14px; text-align: left; border-bottom: 1px solid rgba(255, 244, 224, 0.12); }
+    td { padding: 13px 14px; border-bottom: 1px solid rgba(255, 244, 224, 0.07); color: #fff4e0; }
+    .status-pill { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); color: #c8cbe6; }
+    .status-pill[data-status="ACTIVA"] { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .status-pill[data-status="PROGRAMADA"] { background: rgba(65, 105, 225, 0.22); color: #93b4ff; }
+    .winners-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .winner-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 244, 224, 0.08); font-size: 12px; }
+    .medal-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #94a3b8; }
+    .medal-dot.gold { background: #ffc24b; }
+    .medal-dot.silver { background: #cbd5e1; }
+    .medal-dot.bronze { background: #d97706; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(6, 8, 22, 0.78); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal-card { width: 100%; max-width: 520px; background: #1e2244; border: 1px solid rgba(255, 244, 224, 0.16); border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 14px; color: #fff4e0; }
+    .modal-card h2 { margin: 0; font-size: 20px; font-weight: 800; }
+    .segmented-control { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #14172e; padding: 4px; border-radius: 12px; }
+    .seg-btn { border: none; border-radius: 9px; padding: 9px; background: transparent; color: #c8cbe6; font-weight: 700; cursor: pointer; }
+    .seg-btn.active { background: #4169e1; color: #fff; }
     .season-form { display: flex; flex-direction: column; gap: 12px; }
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .form-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-    .form-row input, .form-row select, .form-row textarea { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 8px 10px; color: #f8fafc; }
-    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .form-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #c8cbe6; }
+    .form-row input, .form-row select, .form-row textarea { background: #14172e; border: 1px solid rgba(255, 244, 224, 0.16); border-radius: 10px; padding: 9px 11px; color: #fff4e0; }
+    .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #fff4e0; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
     .ranking-list { display: flex; flex-direction: column; gap: 8px; }
-    .ranking-row { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
-    .empty-mini, .empty-state, .muted { color: #94a3b8; font-size: 13px; }
+    .ranking-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #14172e; }
+    .rank-name { flex: 1; }
+    .rank-pts { color: #ffc24b; font-weight: 700; }
+    .empty-mini, .empty-state, .muted { color: #c8cbe6; font-size: 13px; grid-column: 1 / -1; text-align: center; }
   `],
 })
 export class AdminPodiumsPage implements OnInit {
@@ -317,21 +431,57 @@ export class AdminPodiumsPage implements OnInit {
     };
   }
 
+  getOrderedTop3(season: TemporadaAdminItem): PodioGanador[] {
+    const top = season.top3 ?? [];
+    const byRank = (p: number) => top.find((w) => w.puesto === p);
+    return [byRank(2), byRank(1), byRank(3)].filter((x): x is PodioGanador => Boolean(x));
+  }
+
+  getInitial(name: string): string {
+    return (name?.trim() || 'Y').charAt(0).toUpperCase();
+  }
+
   async loadData(): Promise<void> {
     try {
       const res = await this.podiosAdmin.getAdminTemporadas();
-      const list = Array.isArray(res?.temporadas) ? res.temporadas : [];
+      const rawList = Array.isArray(res) ? res : (res?.temporadas ?? []);
+      const list = rawList.map((t) => ({
+        ...t,
+        dias_restantes:
+          t.dias_restantes ??
+          (t.fecha_fin
+            ? Math.max(0, Math.ceil((new Date(t.fecha_fin).getTime() - Date.now()) / 86400000))
+            : 0),
+      }));
       this.temporadas.set(list);
+
+      const actives = list.filter((t) => t.estado === 'ACTIVA');
       if (res?.kpis) {
         this.kpis.set(res.kpis);
       } else {
-        const actives = list.filter((t) => t.estado === 'ACTIVA');
         this.kpis.set({
           temporadas_activas: actives.length,
           participantes_mes: actives.reduce((s, t) => s + (t.participantes_count ?? 0), 0),
           cuentos_en_reto: actives.reduce((s, t) => s + (t.cuentos_reto_count ?? 0), 0),
           dias_restantes: actives[0]?.dias_restantes ?? 0,
         });
+      }
+
+      if (actives.length > 0) {
+        const rankings = await Promise.all(
+          actives.map(async (season) => {
+            try {
+              const r = await this.podiosAdmin.getRanking(season.id);
+              return { id: season.id, top3: r?.top3 ?? [] };
+            } catch {
+              return { id: season.id, top3: season.top3 ?? [] };
+            }
+          }),
+        );
+        const top3Map = new Map(rankings.map((r) => [r.id, r.top3]));
+        this.temporadas.update((items) =>
+          items.map((t) => (top3Map.has(t.id) ? { ...t, top3: top3Map.get(t.id) } : t)),
+        );
       }
     } catch (err) {
       console.warn('Error cargando temporadas admin:', err);

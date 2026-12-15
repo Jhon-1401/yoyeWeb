@@ -74,9 +74,16 @@ export class PodiosAdminService {
   private readonly baseUrl = environment.apiUrl;
 
   public async getAdminTemporadas(): Promise<AdminTemporadasResponse> {
-    return firstValueFrom(
-      this.http.get<AdminTemporadasResponse>(`${this.baseUrl}/podios/admin/temporadas`),
+    const res = await firstValueFrom(
+      this.http.get<AdminTemporadasResponse | TemporadaAdminItem[]>(
+        `${this.baseUrl}/podios/admin/temporadas`,
+      ),
     );
+    const temporadas = Array.isArray(res) ? res : (res?.temporadas ?? []);
+    return {
+      temporadas,
+      kpis: Array.isArray(res) ? undefined : res?.kpis,
+    };
   }
 
   public async saveTemporada(payload: SaveTemporadaPayload): Promise<unknown> {
