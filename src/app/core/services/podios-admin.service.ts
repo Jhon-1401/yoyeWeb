@@ -5,6 +5,37 @@ import { environment } from '../../../environments/environment';
 
 export type TemporadaTipo = 'LECTURA' | 'ESCRITURA';
 export type TemporadaEstado = 'ACTIVA' | 'PROGRAMADA' | 'CERRADA';
+export type HitoMetrica = 'CUENTOS' | 'DIAS';
+
+export interface HitoAdminItem {
+  id: number;
+  codigo?: string | null;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: TemporadaTipo;
+  metrica: HitoMetrica;
+  meta_cantidad: number;
+  categoria_id?: number | null;
+  categoria_nombre?: string | null;
+  icono?: string | null;
+  orden: number;
+  indicadorHabilitado: number | boolean;
+  total_completados?: number;
+}
+
+export interface SaveHitoPayload {
+  id?: number;
+  codigo?: string | null;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: TemporadaTipo;
+  metrica?: HitoMetrica;
+  meta_cantidad: number;
+  categoria_id?: number | null;
+  icono?: string | null;
+  orden?: number;
+  indicadorHabilitado?: 0 | 1;
+}
 
 export interface PodioGanador {
   puesto: number;
@@ -109,6 +140,29 @@ export class PodiosAdminService {
   public async moderarLibro(libroId: number, payload: ModerarLibroPayload): Promise<unknown> {
     return firstValueFrom(
       this.http.post(`${this.baseUrl}/podios/admin/libros/${libroId}/moderar`, payload),
+    );
+  }
+
+  public async getAdminHitos(): Promise<HitoAdminItem[]> {
+    const res = await firstValueFrom(
+      this.http.get<HitoAdminItem[] | { hitos?: HitoAdminItem[] }>(
+        `${this.baseUrl}/podios/admin/hitos`,
+      ),
+    );
+    return Array.isArray(res) ? res : (res?.hitos ?? []);
+  }
+
+  public async saveHito(payload: SaveHitoPayload): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.baseUrl}/podios/admin/hitos`, payload),
+    );
+  }
+
+  public async toggleHitoEstado(id: number, indicadorHabilitado: 0 | 1): Promise<unknown> {
+    return firstValueFrom(
+      this.http.patch(`${this.baseUrl}/podios/admin/hitos/${id}/estado`, {
+        indicadorHabilitado,
+      }),
     );
   }
 }

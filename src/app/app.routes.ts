@@ -59,6 +59,13 @@ export const routes: Routes = [
     title: 'Podios y Retos — Administración YEYE Lee',
   },
   {
+    path: 'admin/hitos',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () =>
+      import('./features/admin/hitos/admin-hitos.page').then((m) => m.AdminHitosPage),
+    title: 'Hitos — Administración YEYE Lee',
+  },
+  {
     path: '**',
     redirectTo: 'cuentos',
   },

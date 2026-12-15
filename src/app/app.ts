@@ -53,6 +53,13 @@ import { AuthService } from './core/services/auth.service';
                 Podios y Retos
               </a>
               <a
+                routerLink="/admin/hitos"
+                routerLinkActive="active"
+                (click)="mobileMenuOpen.set(false)"
+              >
+                Hitos
+              </a>
+              <a
                 routerLink="/admin/usuarios"
                 routerLinkActive="active"
                 (click)="mobileMenuOpen.set(false)"

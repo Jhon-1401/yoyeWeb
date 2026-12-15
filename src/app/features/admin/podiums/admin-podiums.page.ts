@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import {
+  HitoAdminItem,
   PodioGanador,
   PodiosAdminService,
   SaveTemporadaPayload,
@@ -227,8 +228,13 @@ import {
 
               @if (requireMilestone) {
                 <div class="form-row">
-                  <label>ID del hito requerido</label>
-                  <input type="number" min="1" [(ngModel)]="form.hito_requerido_id" name="hito_requerido_id" />
+                  <label>Hito requerido</label>
+                  <select [(ngModel)]="form.hito_requerido_id" name="hito_requerido_id">
+                    <option [ngValue]="null">Selecciona un hito</option>
+                    @for (hito of activeHitos(); track hito.id) {
+                      <option [ngValue]="hito.id">{{ hito.titulo }} ({{ hito.tipo }})</option>
+                    }
+                  </select>
                 </div>
               }
 
@@ -408,12 +414,24 @@ export class AdminPodiumsPage implements OnInit {
   public readonly saving = signal(false);
   public readonly rankingModalSeason = signal<TemporadaAdminItem | null>(null);
   public readonly rankingRows = signal<PodioGanador[]>([]);
+  public readonly activeHitos = signal<HitoAdminItem[]>([]);
 
   public requireMilestone = false;
   public form: SaveTemporadaPayload = this.defaultForm();
 
   async ngOnInit(): Promise<void> {
-    await this.loadData();
+    await Promise.all([this.loadData(), this.loadActiveHitos()]);
+  }
+
+  async loadActiveHitos(): Promise<void> {
+    try {
+      const list = await this.podiosAdmin.getAdminHitos();
+      this.activeHitos.set(
+        list.filter((h) => h.indicadorHabilitado === 1 || h.indicadorHabilitado === true),
+      );
+    } catch {
+      this.activeHitos.set([]);
+    }
   }
 
   private defaultForm(): SaveTemporadaPayload {
