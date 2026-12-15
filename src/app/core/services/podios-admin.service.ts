@@ -1,0 +1,107 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+
+export type TemporadaTipo = 'LECTURA' | 'ESCRITURA';
+export type TemporadaEstado = 'ACTIVA' | 'PROGRAMADA' | 'CERRADA';
+
+export interface PodioGanador {
+  puesto: number;
+  usuario_id: number;
+  nombre_usuario: string;
+  medalla?: 'ORO' | 'PLATA' | 'BRONCE';
+  puntaje_final?: number;
+  puntaje?: number;
+}
+
+export interface TemporadaAdminItem {
+  id: number;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: TemporadaTipo;
+  modo_puntaje: 'CANTIDAD' | 'MIXTO';
+  minimo_cuentos: number;
+  categoria_id?: number | null;
+  etiqueta_reto?: string | null;
+  hito_requerido_id?: number | null;
+  fecha_inicio: string;
+  fecha_fin: string;
+  estado: TemporadaEstado;
+  dias_restantes?: number;
+  participantes_count?: number;
+  cuentos_reto_count?: number;
+  top3?: PodioGanador[];
+  ganadores?: PodioGanador[];
+}
+
+export interface AdminTemporadasResponse {
+  temporadas: TemporadaAdminItem[];
+  kpis?: {
+    temporadas_activas: number;
+    participantes_mes: number;
+    cuentos_en_reto: number;
+    dias_restantes: number;
+  };
+}
+
+export interface SaveTemporadaPayload {
+  id?: number;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: TemporadaTipo;
+  modo_puntaje: 'CANTIDAD' | 'MIXTO';
+  minimo_cuentos: number;
+  categoria_id?: number | null;
+  etiqueta_reto?: string | null;
+  hito_requerido_id?: number | null;
+  fecha_inicio: string;
+  fecha_fin: string;
+}
+
+export interface ModerarLibroPayload {
+  accion: 'APROBAR' | 'CAMBIOS';
+  aprobado_para_podio?: boolean;
+  nota_revisor?: string | null;
+  temporada_id?: number | null;
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class PodiosAdminService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = environment.apiUrl;
+
+  public async getAdminTemporadas(): Promise<AdminTemporadasResponse> {
+    return firstValueFrom(
+      this.http.get<AdminTemporadasResponse>(`${this.baseUrl}/podios/admin/temporadas`),
+    );
+  }
+
+  public async saveTemporada(payload: SaveTemporadaPayload): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.baseUrl}/podios/admin/temporadas`, payload),
+    );
+  }
+
+  public async cerrarTemporada(id: number): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.baseUrl}/podios/admin/temporadas/${id}/cerrar`, {}),
+    );
+  }
+
+  public async getRanking(temporadaId: number): Promise<{ top3?: PodioGanador[] }> {
+    return firstValueFrom(
+      this.http.get<{ top3?: PodioGanador[] }>(
+        `${this.baseUrl}/podios/temporadas/${temporadaId}/ranking`,
+      ),
+    );
+  }
+
+  public async moderarLibro(libroId: number, payload: ModerarLibroPayload): Promise<unknown> {
+    return firstValueFrom(
+      this.http.post(`${this.baseUrl}/podios/admin/libros/${libroId}/moderar`, payload),
+    );
+  }
+}

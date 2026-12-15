@@ -1,12 +1,13 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs';
 import { BooksService } from '../../../core/services/books.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PodiosAdminService, TemporadaAdminItem } from '../../../core/services/podios-admin.service';
 import {
   BookItem,
   BookPayload,
@@ -33,7 +34,7 @@ const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 @Component({
   selector: 'app-book-editor-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink],
   templateUrl: './book-editor.page.html',
   styleUrl: './book-editor.page.scss',
 })
@@ -47,6 +48,30 @@ export class BookEditorPage implements OnInit {
   public readonly maxCharsPerPage = MAX_CHARS_PER_PAGE;
 
   public readonly bookId = signal<number | null>(null);
+  private readonly podiosAdmin = inject(PodiosAdminService);
+  public readonly temporadasEscritura = signal<TemporadaAdminItem[]>([]);
+  public selectedTemporadaId: number | null = null;
+  public aprobadoParaPodio = true;
+  public notaRevisor = '';
+  public readonly moderating = signal(false);
+
+  public async moderarLibro(accion: 'APROBAR' | 'CAMBIOS'): Promise<void> {
+    const id = this.bookId();
+    if (id === null) return;
+    this.moderating.set(true);
+    try {
+      await this.podiosAdmin.moderarLibro(id, {
+        accion,
+        aprobado_para_podio: this.aprobadoParaPodio,
+        nota_revisor: this.notaRevisor.trim() || null,
+        temporada_id: this.selectedTemporadaId,
+      });
+      await this.loadExistingBook(id);
+    } finally {
+      this.moderating.set(false);
+    }
+  }
+
   public readonly isEditMode = computed<boolean>(() => this.bookId() !== null);
 
   public readonly loading = signal<boolean>(true);
@@ -163,6 +188,14 @@ export class BookEditorPage implements OnInit {
 
       if (this.bookId() !== null) {
         await this.loadExistingBook(this.bookId()!);
+        try {
+          const res = await this.podiosAdmin.getAdminTemporadas();
+          this.temporadasEscritura.set(
+            (res?.temporadas ?? []).filter((t) => t.tipo === 'ESCRITURA' && t.estado === 'ACTIVA'),
+          );
+        } catch {
+          // Ignorar si no hay temporadas
+        }
       } else {
         const draftStatus =
           statuses.find((s) => s.codigo.toUpperCase() === 'BORRADOR') ?? statuses[0];

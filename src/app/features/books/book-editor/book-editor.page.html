@@ -235,6 +235,39 @@
           </div>
         </form>
 
+        @if (isEditMode()) {
+          <section class="card challenge-validation-card" style="margin-top: 20px; padding: 18px; border-radius: 16px; border: 1px solid rgba(148,163,184,0.22);">
+            <h3 style="margin: 0 0 12px;">Validación de reto</h3>
+            <div style="display: grid; gap: 12px;">
+              <div>
+                <label style="display:block; font-size:13px; margin-bottom:4px;">Temporada de escritura (opcional)</label>
+                <select [(ngModel)]="selectedTemporadaId" [ngModelOptions]="{standalone: true}" style="width:100%; padding:8px; border-radius:8px;">
+                  <option [ngValue]="null">Sin temporada asignada</option>
+                  @for (t of temporadasEscritura(); track t.id) {
+                    <option [ngValue]="t.id">{{ t.titulo }}</option>
+                  }
+                </select>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px;">
+                <input type="checkbox" [(ngModel)]="aprobadoParaPodio" [ngModelOptions]="{standalone: true}" />
+                <span>¿Cumple la temática? (Sí, suma al podio)</span>
+              </label>
+              <div>
+                <label style="display:block; font-size:13px; margin-bottom:4px;">Nota para el autor (opcional)</label>
+                <textarea [(ngModel)]="notaRevisor" [ngModelOptions]="{standalone: true}" rows="2" style="width:100%; padding:8px; border-radius:8px;"></textarea>
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" [disabled]="moderating()" (click)="moderarLibro('CAMBIOS')">
+                  Pedir cambios
+                </button>
+                <button type="button" class="btn btn-primary" [disabled]="moderating()" (click)="moderarLibro('APROBAR')">
+                  Aprobar y publicar
+                </button>
+              </div>
+            </div>
+          </section>
+        }
+
         <div class="writing-area">
           <div class="writing-area-header">
             <h2>
