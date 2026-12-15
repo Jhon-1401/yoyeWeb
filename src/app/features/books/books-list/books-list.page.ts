@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { BooksService, MAX_CATALOG_PAGE_SIZE } from '../../../core/services/books.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BookItem, BookStatusItem, CategoryItem } from '../../../core/models/book.model';
+import { resolveCoverUrl } from '../../../core/utils/cover.util';
 import { StudioTopbarComponent } from '../../../shared/studio-topbar/studio-topbar.component';
 
 export interface DisplayCategoryChip {
@@ -154,11 +155,15 @@ export class BooksListPage implements OnInit, OnDestroy {
   }
 
   public hasValidCover(book: BookItem): boolean {
-    const trimmed = book.imagen_portada?.trim();
-    if (!trimmed) {
-      return false;
+    return Boolean(this.getCoverSrc(book));
+  }
+
+  /** Regla de precedencia: imagen subida → portada genérica → fallback. */
+  public getCoverSrc(book: BookItem): string | null {
+    if (this.failedCoverBookIds().has(book.id)) {
+      return null;
     }
-    return !this.failedCoverBookIds().has(book.id);
+    return resolveCoverUrl(book.imagen_portada, book.imagen_portada_generica);
   }
 
   public onCoverError(bookId: number): void {

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   BookItem,
+  BookMediaResponse,
   BookPayload,
   BookSaveResponse,
   BooksQueryParams,
@@ -119,5 +120,37 @@ export class BooksService {
 
   public async deleteBook(id: number): Promise<{ message?: string }> {
     return firstValueFrom(this.http.delete<{ message?: string }>(`${this.baseUrl}/libros/${id}`));
+  }
+
+  /** Sube una imagen de portada (JPG/PNG/WebP ≤ 2 MB) a `POST /libros/:id/portada`. */
+  public async uploadCover(id: number, file: File): Promise<BookMediaResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return firstValueFrom(
+      this.http.post<BookMediaResponse>(`${this.baseUrl}/libros/${id}/portada`, formData),
+    );
+  }
+
+  /** Quita la portada subida (`DELETE /libros/:id/portada`). */
+  public async deleteCover(id: number): Promise<BookMediaResponse> {
+    return firstValueFrom(
+      this.http.delete<BookMediaResponse>(`${this.baseUrl}/libros/${id}/portada`),
+    );
+  }
+
+  /** Sube la narración en audio (MP3/M4A/AAC/OGG/WAV ≤ 20 MB) a `POST /libros/:id/audio`. */
+  public async uploadAudio(id: number, file: File): Promise<BookMediaResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return firstValueFrom(
+      this.http.post<BookMediaResponse>(`${this.baseUrl}/libros/${id}/audio`, formData),
+    );
+  }
+
+  /** Quita la narración en audio (`DELETE /libros/:id/audio`). */
+  public async deleteAudio(id: number): Promise<BookMediaResponse> {
+    return firstValueFrom(
+      this.http.delete<BookMediaResponse>(`${this.baseUrl}/libros/${id}/audio`),
+    );
   }
 }

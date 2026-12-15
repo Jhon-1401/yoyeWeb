@@ -27,6 +27,10 @@
             }
           </select>
         </div>
+
+        @if (authService.isAdmin()) {
+          <a routerLink="/admin/podios" class="btn btn-secondary">Podios y Retos</a>
+        }
       </div>
 
       <div class="status-pills" role="group" aria-label="Filtrar por estado">
@@ -76,9 +80,9 @@
         @for (book of books(); track book.id) {
           <article class="book-card glass-panel">
             <div class="book-card-header">
-              @if (hasValidCover(book)) {
+              @if (getCoverSrc(book); as coverSrc) {
                 <img
-                  [src]="book.imagen_portada!"
+                  [src]="coverSrc"
                   alt=""
                   class="book-cover"
                   (error)="onCoverError(book.id)"
