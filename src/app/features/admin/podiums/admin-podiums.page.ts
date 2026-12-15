@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { BooksService } from '../../../core/services/books.service';
 import {
   HitoAdminItem,
   PodioGanador,
@@ -156,6 +157,13 @@ import {
           <div class="modal-card" (click)="$event.stopPropagation()">
             <h2>Nueva temporada mensual</h2>
             <form (ngSubmit)="submitSeason()" class="season-form">
+              <div class="label-with-help">
+                <span>Tipo de temporada</span>
+                <button type="button" class="help-tip" aria-label="Ayuda sobre tipo de temporada">
+                  ?
+                  <span class="help-bubble">Lectura: premia a quienes leen más cuentos. Escritura: premia a quienes publican cuentos en el reto del mes.</span>
+                </button>
+              </div>
               <div class="segmented-control">
                 <button
                   type="button"
@@ -176,54 +184,113 @@ import {
               </div>
 
               <div class="form-row">
-                <label>Título</label>
+                <label class="label-with-help">
+                  <span>Título</span>
+                  <button type="button" class="help-tip" aria-label="Ayuda sobre título">
+                    ?
+                    <span class="help-bubble">Nombre visible de la temporada para los usuarios en la app móvil.</span>
+                  </button>
+                </label>
                 <input type="text" [(ngModel)]="form.titulo" name="titulo" required />
               </div>
 
               <div class="form-row">
-                <label>Descripción</label>
+                <label class="label-with-help">
+                  <span>Descripción</span>
+                  <button type="button" class="help-tip" aria-label="Ayuda sobre descripción">
+                    ?
+                    <span class="help-bubble">Explicación corta de la temática o reglas del reto del mes.</span>
+                  </button>
+                </label>
                 <textarea [(ngModel)]="form.descripcion" name="descripcion" rows="2"></textarea>
               </div>
 
               <div class="form-grid-2">
+                @if (form.tipo === 'ESCRITURA') {
+                  <div class="form-row">
+                    <label class="label-with-help">
+                      <span>Etiqueta de reto (opcional)</span>
+                      <button type="button" class="help-tip" aria-label="Ayuda sobre etiqueta de reto">
+                        ?
+                        <span class="help-bubble">Palabra clave corta (ej. HADAS) para identificar los cuentos inscritos en este reto.</span>
+                      </button>
+                    </label>
+                    <input type="text" [(ngModel)]="form.etiqueta_reto" name="etiqueta_reto" placeholder="Ej. HADAS" />
+                  </div>
+                }
                 <div class="form-row">
-                  <label>Etiqueta de reto (opcional)</label>
-                  <input type="text" [(ngModel)]="form.etiqueta_reto" name="etiqueta_reto" placeholder="Ej. HADAS" />
-                </div>
-                <div class="form-row">
-                  <label>ID Categoría (opcional)</label>
-                  <input type="number" [(ngModel)]="form.categoria_id" name="categoria_id" />
+                  <label class="label-with-help">
+                    <span>Categoría (opcional)</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre categoría">
+                      ?
+                      <span class="help-bubble">Si eliges una categoría, solo contarán los cuentos de ese género; si no, cuentan todos.</span>
+                    </button>
+                  </label>
+                  <select [(ngModel)]="form.categoria_id" name="categoria_id">
+                    <option [ngValue]="null">Todas las categorías</option>
+                    @for (cat of categories(); track cat.id) {
+                      <option [ngValue]="cat.id">{{ cat.nombre }}</option>
+                    }
+                  </select>
                 </div>
               </div>
 
               <div class="form-grid-2">
                 <div class="form-row">
-                  <label>Fecha inicio</label>
+                  <label class="label-with-help">
+                    <span>Fecha inicio</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre fecha inicio">
+                      ?
+                      <span class="help-bubble">Día desde el cual empiezan a contar las lecturas o cuentos publicados.</span>
+                    </button>
+                  </label>
                   <input type="date" [(ngModel)]="form.fecha_inicio" name="fecha_inicio" required />
                 </div>
                 <div class="form-row">
-                  <label>Fecha fin</label>
+                  <label class="label-with-help">
+                    <span>Fecha fin</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre fecha fin">
+                      ?
+                      <span class="help-bubble">Último día de la temporada antes de cerrar el mes y otorgar medallas.</span>
+                    </button>
+                  </label>
                   <input type="date" [(ngModel)]="form.fecha_fin" name="fecha_fin" required />
                 </div>
               </div>
 
               <div class="form-grid-2">
                 <div class="form-row">
-                  <label>Regla de puntaje</label>
+                  <label class="label-with-help">
+                    <span>Regla de puntaje</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre regla de puntaje">
+                      ?
+                      <span class="help-bubble">Cantidad: suma 1 punto por cuento. Mixto: combina cantidad con calidad o interacción.</span>
+                    </button>
+                  </label>
                   <select [(ngModel)]="form.modo_puntaje" name="modo_puntaje">
                     <option value="CANTIDAD">Cantidad</option>
                     <option value="MIXTO">Mixto</option>
                   </select>
                 </div>
                 <div class="form-row">
-                  <label>Mínimo de cuentos</label>
+                  <label class="label-with-help">
+                    <span>Mínimo de cuentos</span>
+                    <button type="button" class="help-tip" aria-label="Ayuda sobre mínimo de cuentos">
+                      ?
+                      <span class="help-bubble">Cantidad mínima de cuentos para poder entrar al podio de ganadores.</span>
+                    </button>
+                  </label>
                   <input type="number" min="1" [(ngModel)]="form.minimo_cuentos" name="minimo_cuentos" required />
                 </div>
               </div>
 
               <label class="toggle-row">
                 <input type="checkbox" [(ngModel)]="requireMilestone" name="requireMilestone" />
-                <span>Exigir hito previo (ID de hito)</span>
+                <span>Exigir hito previo</span>
+                <button type="button" class="help-tip" aria-label="Ayuda sobre hito previo" (click)="$event.preventDefault(); $event.stopPropagation()">
+                  ?
+                  <span class="help-bubble">Si se activa, solo pueden participar quienes ya hayan completado el hito seleccionado.</span>
+                </button>
               </label>
 
               @if (requireMilestone) {
@@ -394,10 +461,54 @@ import {
     .rank-name { flex: 1; }
     .rank-pts { color: #ffc24b; font-weight: 700; }
     .empty-mini, .empty-state, .muted { color: #c8cbe6; font-size: 13px; grid-column: 1 / -1; text-align: center; }
+    .label-with-help { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #c8cbe6; font-weight: 700; }
+    .help-tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 194, 75, 0.45);
+      background: rgba(255, 194, 75, 0.14);
+      color: #ffc24b;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: help;
+      padding: 0;
+    }
+    .help-bubble {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #0b0d1b;
+      border: 1px solid rgba(255, 244, 224, 0.22);
+      color: #fff4e0;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: left;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 120;
+    }
+    .help-tip:hover .help-bubble,
+    .help-tip:focus .help-bubble,
+    .help-tip:focus-within .help-bubble {
+      opacity: 1;
+    }
   `],
 })
 export class AdminPodiumsPage implements OnInit {
   private readonly podiosAdmin = inject(PodiosAdminService);
+  private readonly booksService = inject(BooksService);
 
   public readonly temporadas = signal<TemporadaAdminItem[]>([]);
   public readonly kpis = signal({
@@ -415,12 +526,22 @@ export class AdminPodiumsPage implements OnInit {
   public readonly rankingModalSeason = signal<TemporadaAdminItem | null>(null);
   public readonly rankingRows = signal<PodioGanador[]>([]);
   public readonly activeHitos = signal<HitoAdminItem[]>([]);
+  public readonly categories = signal<{ id: number; nombre: string }[]>([]);
 
   public requireMilestone = false;
   public form: SaveTemporadaPayload = this.defaultForm();
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.loadData(), this.loadActiveHitos()]);
+    await Promise.all([this.loadData(), this.loadActiveHitos(), this.loadCategories()]);
+  }
+
+  async loadCategories(): Promise<void> {
+    try {
+      const cats = await this.booksService.getCategories();
+      this.categories.set(cats);
+    } catch {
+      this.categories.set([]);
+    }
   }
 
   async loadActiveHitos(): Promise<void> {
@@ -521,6 +642,8 @@ export class AdminPodiumsPage implements OnInit {
     try {
       const payload: SaveTemporadaPayload = {
         ...this.form,
+        etiqueta_reto:
+          this.form.tipo === 'ESCRITURA' ? (this.form.etiqueta_reto?.trim() || null) : null,
         hito_requerido_id: this.requireMilestone ? this.form.hito_requerido_id : null,
       };
       await this.podiosAdmin.saveTemporada(payload);
