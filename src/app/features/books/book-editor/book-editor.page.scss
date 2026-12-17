@@ -730,3 +730,22 @@
 .gallery-uses { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(11, 13, 27, 0.82); color: #ffc24b; }
 .gallery-check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: #4169e1; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .gallery-label { font-size: 12px; font-weight: 700; color: #fff4e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.gallery-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 8, 22, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.gallery-modal {
+  background: #1e2244;
+  border: 1px solid rgba(255, 244, 224, 0.16);
+  color: #fff4e0;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
