@@ -159,6 +159,15 @@
                     {{ uploadingCover() ? 'Subiendo...' : '⬆️ Subir imagen' }}
                   </button>
 
+                  <button
+                    type="button"
+                    class="media-btn"
+                    [disabled]="coverProcessing()"
+                    (click)="openGalleryModal()"
+                  >
+                    🗂️ Elegir de la galería
+                  </button>
+
                   <div class="media-status">
                     @if (genericCoverLabel()) {
                       <span class="media-chip">Genérica · {{ genericCoverLabel() }}</span>
@@ -460,6 +469,75 @@
             Usar portada
           </button>
         </div>
+      </div>
+    </div>
+  }
+
+  @if (galleryModalOpen()) {
+    <div class="cover-picker-backdrop" (click)="closeGalleryModal()">
+      <div class="cover-picker-modal gallery-modal" (click)="$event.stopPropagation()">
+        <div class="cover-picker-header">
+          <div>
+            <h3>Galería de portadas</h3>
+            <p>Selecciona una portada ya subida para reutilizarla en este cuento.</p>
+          </div>
+          <button
+            type="button"
+            class="cover-picker-close"
+            (click)="closeGalleryModal()"
+            aria-label="Cerrar galería"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="gallery-toolbar">
+          <input
+            type="search"
+            class="gallery-search"
+            placeholder="Buscar por libro o nombre..."
+            [value]="gallerySearch()"
+            (input)="gallerySearch.set($any($event.target).value)"
+          />
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="galleryLoading()"
+            (click)="loadGalleryPortadas()"
+          >
+            {{ galleryLoading() ? 'Cargando...' : '↻ Refrescar' }}
+          </button>
+        </div>
+
+        @if (galleryLoading()) {
+          <p class="gallery-state">Cargando portadas...</p>
+        } @else if (galleryError()) {
+          <p class="gallery-state error">{{ galleryError() }}</p>
+        } @else if (filteredGalleryItems().length === 0) {
+          <p class="gallery-state">No se encontraron portadas.</p>
+        } @else {
+          <div class="gallery-grid">
+            @for (item of filteredGalleryItems(); track item.path) {
+              <button
+                type="button"
+                class="gallery-card"
+                [class.selected]="form.controls.imagen_portada.value.trim() === item.url"
+                (click)="selectGalleryPortada(item)"
+              >
+                <div class="gallery-thumb-wrap">
+                  <img [src]="item.url" [alt]="item.libro_ejemplo || item.name" />
+                  @if (item.usos && item.usos > 0) {
+                    <span class="gallery-uses">En {{ item.usos }} cuento(s)</span>
+                  }
+                  @if (form.controls.imagen_portada.value.trim() === item.url) {
+                    <span class="gallery-check">✓</span>
+                  }
+                </div>
+                <span class="gallery-label">{{ item.libro_ejemplo || item.name }}</span>
+              </button>
+            }
+          </div>
+        }
       </div>
     </div>
   }

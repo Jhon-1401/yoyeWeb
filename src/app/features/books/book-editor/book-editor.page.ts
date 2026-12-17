@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { startWith } from 'rxjs';
-import { BooksService } from '../../../core/services/books.service';
+import { BooksService, MediaPortadaItem } from '../../../core/services/books.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PodiosAdminService, TemporadaAdminItem } from '../../../core/services/podios-admin.service';
 import {
@@ -84,6 +84,22 @@ export class BookEditorPage implements OnInit {
   public readonly genericCovers = GENERIC_COVERS;
   public readonly showCoverPicker = signal<boolean>(false);
   public readonly pendingGenericCover = signal<string | null>(null);
+  public readonly galleryModalOpen = signal<boolean>(false);
+  public readonly galleryLoading = signal<boolean>(false);
+  public readonly galleryError = signal<string>('');
+  public readonly galleryItems = signal<MediaPortadaItem[]>([]);
+  public readonly gallerySearch = signal<string>('');
+  public readonly filteredGalleryItems = computed(() => {
+    const q = this.gallerySearch().trim().toLowerCase();
+    const items = this.galleryItems();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        (item.libro_ejemplo ?? '').toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        item.path.toLowerCase().includes(q),
+    );
+  });
   public readonly uploadingCover = signal<boolean>(false);
   public readonly uploadingAudio = signal<boolean>(false);
   public readonly removingCover = signal<boolean>(false);
@@ -256,6 +272,42 @@ export class BookEditorPage implements OnInit {
 
   public closeCoverPicker(): void {
     this.showCoverPicker.set(false);
+  }
+
+  public openGalleryModal(): void {
+    this.galleryModalOpen.set(true);
+    if (this.galleryItems().length === 0) {
+      void this.loadGalleryPortadas();
+    }
+  }
+
+  public closeGalleryModal(): void {
+    this.galleryModalOpen.set(false);
+  }
+
+  public async loadGalleryPortadas(): Promise<void> {
+    this.galleryLoading.set(true);
+    this.galleryError.set('');
+    try {
+      const items = await this.booksService.getPortadasGaleria();
+      this.galleryItems.set(items);
+    } catch {
+      this.galleryError.set('No se pudo cargar la galería de portadas.');
+    } finally {
+      this.galleryLoading.set(false);
+    }
+  }
+
+  public selectGalleryPortada(item: MediaPortadaItem, fileInput?: HTMLInputElement): void {
+    this.form.patchValue({
+      imagen_portada: item.url,
+      imagen_portada_generica: '',
+    });
+    this.coverPreviewError.set(false);
+    if (fileInput) {
+      fileInput.value = '';
+    }
+    this.galleryModalOpen.set(false);
   }
 
   public selectPendingGenericCover(file: string): void {

@@ -17,6 +17,16 @@ import {
 
 export const MAX_CATALOG_PAGE_SIZE = 10;
 
+export interface MediaPortadaItem {
+  path: string;
+  name: string;
+  url: string;
+  size?: number;
+  updatedAt?: string;
+  usos?: number;
+  libro_ejemplo?: string | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -97,6 +107,15 @@ export class BooksService {
 
   public async getBookById(id: number): Promise<BookItem> {
     return firstValueFrom(this.http.get<BookItem>(`${this.baseUrl}/libros/${id}`));
+  }
+
+  public async getPortadasGaleria(): Promise<MediaPortadaItem[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ items?: MediaPortadaItem[] } | MediaPortadaItem[]>(
+        `${this.baseUrl}/libros/media/portadas`,
+      ),
+    );
+    return Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
   }
 
   public async createBook(payload: BookPayload): Promise<BookSaveResponse> {
