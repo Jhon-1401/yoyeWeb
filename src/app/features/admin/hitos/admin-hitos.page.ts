@@ -10,11 +10,16 @@ import {
   SaveHitoPayload,
   TemporadaTipo,
 } from '../../../core/services/podios-admin.service';
+import {
+  HitoIconPickerComponent,
+  HitoIconSvgComponent,
+  getHitoIconLabel,
+} from './hito-icon-picker.component';
 
 @Component({
   selector: 'app-admin-hitos',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, HitoIconPickerComponent, HitoIconSvgComponent],
   template: `
     <div class="hitos-admin-shell">
       <header class="admin-topbar">
@@ -88,7 +93,12 @@ import {
               <span class="order-tag">#{{ item.orden }}</span>
             </div>
 
-            <h3>{{ item.titulo }}</h3>
+            <div class="hito-title-row">
+              <span class="hito-card-icon" [title]="getIconLabel(item.icono)">
+                <app-hito-icon-svg [icon]="item.icono" />
+              </span>
+              <h3>{{ item.titulo }}</h3>
+            </div>
             @if (item.descripcion) {
               <p class="hito-desc">{{ item.descripcion }}</p>
             }
@@ -227,7 +237,7 @@ import {
                   </select>
                 </label>
 
-                <label class="form-row">
+                <div class="form-row">
                   <span class="label-with-help">
                     <span>Ícono</span>
                     <button type="button" class="help-tip" aria-label="Ayuda sobre ícono">
@@ -235,12 +245,11 @@ import {
                       <span class="help-bubble">Ícono visual que acompaña la tarjeta del hito en la app móvil.</span>
                     </button>
                   </span>
-                  <select [(ngModel)]="form.icono" name="icono">
-                    @for (ic of iconOptions; track ic) {
-                      <option [value]="ic">{{ ic }}</option>
-                    }
-                  </select>
-                </label>
+                  <app-hito-icon-picker
+                    [value]="form.icono || 'book-outline'"
+                    (valueChange)="form.icono = $event"
+                  />
+                </div>
               </div>
 
               <div class="form-grid-2">
@@ -339,6 +348,12 @@ import {
     .status-pill[data-active="true"] { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
     .badge-cat { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255, 244, 224, 0.1); color: #fff4e0; }
     .order-tag { font-size: 12px; color: #c8cbe6; font-weight: 700; }
+    .hito-title-row { display: flex; align-items: center; gap: 10px; }
+    .hito-card-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(65, 105, 225, 0.2); border: 1px solid rgba(143, 166, 255, 0.28);
+      color: #ffc24b; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
     .hito-card h3 { margin: 0; font-size: 18px; font-weight: 800; color: #fff4e0; }
     .hito-desc { margin: 0; font-size: 13px; color: #c8cbe6; }
 
@@ -423,16 +438,6 @@ export class AdminHitosPage implements OnInit {
   public readonly showModal = signal(false);
   public readonly saving = signal(false);
 
-  public readonly iconOptions = [
-    'book-outline',
-    'flame-outline',
-    'create-outline',
-    'trophy-outline',
-    'star-outline',
-    'ribbon-outline',
-    'sparkles-outline',
-  ];
-
   public enabledToggle = true;
   public form: SaveHitoPayload = this.defaultForm();
 
@@ -474,6 +479,10 @@ export class AdminHitosPage implements OnInit {
   formatMeta(item: HitoAdminItem): string {
     const unit = item.metrica === 'DIAS' ? 'días' : 'cuentos';
     return `${item.meta_cantidad} ${unit}`;
+  }
+
+  getIconLabel(icon: string | null | undefined): string {
+    return getHitoIconLabel(icon);
   }
 
   async loadHitos(): Promise<void> {

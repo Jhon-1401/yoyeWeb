@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://yoyeback.onrender.com',
+  apiUrl: 'http://192.168.40.15:3000',
 };
