@@ -1,8 +1,11 @@
 <div class="login-shell">
   <section class="brand-showcase">
-    <div class="badge">Estudio Editorial Infantil</div>
+    <div class="brand-hero">
+      <img src="branding/yeyito-login-256.png" alt="Yeyito" class="brand-bear-logo" />
+      <div class="badge">Estudio Editorial Infantil</div>
+    </div>
     <h1>
-      YEYE <span class="accent">Lee</span>
+      Yeyito <span class="accent">Estudio</span>
     </h1>
     <p class="lead">
       Redacta, organiza y administra cuentos infantiles con vista previa automática de paginación para la app móvil.
@@ -17,7 +20,7 @@
   <section class="login-card glass-panel">
     <header class="card-header">
       <h2>Iniciar sesión</h2>
-      <p>Ingresa con tu cuenta autorizada (rol ADMIN o EDITOR) de YEYE Lee.</p>
+      <p>Ingresa con tu cuenta autorizada (rol ADMIN o EDITOR) de Yeyito.</p>
     </header>
 
     @if (errorMessage()) {
@@ -34,7 +37,7 @@
           type="text"
           class="form-control"
           formControlName="correo"
-          placeholder="editor@yoye.com o tu usuario"
+          placeholder="editor@yeyito.com o tu usuario"
           autocomplete="username"
         />
         @if (loginForm.controls.correo.touched && loginForm.controls.correo.invalid) {

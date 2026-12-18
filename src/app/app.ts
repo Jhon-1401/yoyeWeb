@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AnunciosAdminService } from './core/services/anuncios-admin.service';
 import { AuthService } from './core/services/auth.service';
 
 @Component({
@@ -14,7 +15,8 @@ import { AuthService } from './core/services/auth.service';
           <button type="button" class="menu-toggle" (click)="mobileMenuOpen.set(!mobileMenuOpen())">
             ☰
           </button>
-          <span class="brand-title">YEYE Web</span>
+          <img src="branding/yeyito-login-256.png" alt="Yeyito" class="mobile-brand-logo" />
+          <span class="brand-title">Yeyito</span>
         </header>
 
         @if (mobileMenuOpen()) {
@@ -23,8 +25,8 @@ import { AuthService } from './core/services/auth.service';
 
         <aside class="yoye-sidebar" [class.open]="mobileMenuOpen()">
           <div class="sidebar-brand">
-            <span class="brand-dot"></span>
-            <span class="brand-name">YEYE Web</span>
+            <img src="branding/yeyito-login-256.png" alt="Yeyito" class="brand-logo-img" />
+            <span class="brand-name">Yeyito</span>
           </div>
 
           <nav class="sidebar-nav">
@@ -67,6 +69,18 @@ import { AuthService } from './core/services/auth.service';
                 Usuarios
               </a>
             }
+
+            <a
+              routerLink="/admin/anuncios"
+              routerLinkActive="active"
+              class="nav-link-with-badge"
+              (click)="mobileMenuOpen.set(false)"
+            >
+              <span>Anuncios</span>
+              @if (anunciosService.habilitadosCount() > 0) {
+                <span class="nav-count-badge">{{ anunciosService.habilitadosCount() }}</span>
+              }
+            </a>
           </nav>
 
           <div class="sidebar-user">
@@ -122,12 +136,20 @@ import { AuthService } from './core/services/auth.service';
       font-weight: 800;
       font-size: 18px;
     }
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #4169e1;
-      box-shadow: 0 0 12px rgba(65, 105, 225, 0.8);
+    .brand-logo-img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(65, 105, 225, 0.35);
+    }
+    .mobile-brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
     }
     .sidebar-nav {
       display: flex;
@@ -151,6 +173,25 @@ import { AuthService } from './core/services/auth.service';
     .sidebar-nav a.active {
       background: #4169e1;
       color: #ffffff;
+    }
+    .nav-link-with-badge {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .nav-count-badge {
+      min-width: 22px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: #ffc24b;
+      color: #14172e;
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .sidebar-user {
       display: flex;
@@ -253,8 +294,17 @@ import { AuthService } from './core/services/auth.service';
 })
 export class App {
   public readonly authService = inject(AuthService);
+  public readonly anunciosService = inject(AnunciosAdminService);
   private readonly router = inject(Router);
   public readonly mobileMenuOpen = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (this.authService.isAuthenticated()) {
+        void this.anunciosService.refreshSidebarBadge();
+      }
+    });
+  }
 
   public readonly userInitial = computed(() => {
     const name = this.authService.currentUser()?.nombre_usuario?.trim() || 'Y';

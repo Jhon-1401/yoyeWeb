@@ -16,6 +16,22 @@
 }
 
 .brand-showcase {
+  .brand-hero {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .brand-bear-logo {
+    width: 68px;
+    height: 68px;
+    border-radius: 18px;
+    object-fit: cover;
+    box-shadow: 0 12px 26px rgba(65, 105, 225, 0.35);
+    border: 1px solid rgba(255, 244, 224, 0.14);
+  }
+
   .badge {
     display: inline-block;
     padding: 0.35rem 0.85rem;
@@ -25,7 +41,6 @@
     color: #93b4ff;
     font-size: 0.82rem;
     font-weight: 600;
-    margin-bottom: 1.25rem;
   }
 
   h1 {
