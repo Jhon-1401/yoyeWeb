@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   AdminCategoryItem,
   AdminUserItem,
+  CategoryOrderItem,
   CreateUserPayload,
   RoleItem,
   SaveCategoryPayload,
@@ -86,7 +87,10 @@ export class AdminService {
     const items = await firstValueFrom(
       this.http.get<AdminCategoryItem[]>(`${this.baseUrl}/categorias`, { params }),
     );
-    return Array.isArray(items) ? items : [];
+    const list = Array.isArray(items) ? items : [];
+    return [...list].sort(
+      (a, b) => Number(a.orden ?? 0) - Number(b.orden ?? 0) || a.id - b.id,
+    );
   }
 
   public async createCategory(
@@ -108,6 +112,17 @@ export class AdminService {
       this.http.put<{ message?: string; categoria?: AdminCategoryItem }>(
         `${this.baseUrl}/categorias/${id}`,
         payload,
+      ),
+    );
+  }
+
+  public async reorderCategories(
+    ordenes: CategoryOrderItem[],
+  ): Promise<{ message?: string; categorias?: AdminCategoryItem[] }> {
+    return firstValueFrom(
+      this.http.put<{ message?: string; categorias?: AdminCategoryItem[] }>(
+        `${this.baseUrl}/categorias/reordenar`,
+        { ordenes },
       ),
     );
   }

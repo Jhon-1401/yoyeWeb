@@ -28,6 +28,7 @@ export class AdminCategoriesPage implements OnInit {
   public readonly searchQuery = signal<string>('');
   public readonly statusFilter = signal<CategoryStatusFilter>('TODAS');
   public readonly togglingIds = signal<Set<number>>(new Set());
+  public readonly reordering = signal<boolean>(false);
 
   public readonly showModal = signal<boolean>(false);
   public readonly editingCategory = signal<AdminCategoryItem | null>(null);
@@ -36,6 +37,7 @@ export class AdminCategoriesPage implements OnInit {
     codigo: ['', [Validators.required, Validators.maxLength(50)]],
     nombre: ['', [Validators.required, Validators.maxLength(100)]],
     descripcion: [''],
+    orden: [1, [Validators.required, Validators.min(0)]],
   });
 
   public readonly filteredCategories = computed<AdminCategoryItem[]>(() => {
@@ -68,7 +70,7 @@ export class AdminCategoriesPage implements OnInit {
 
     try {
       const list = await this.adminService.getCategories(true);
-      this.categories.set(list);
+      this.categories.set(this.sortByOrden(list));
     } catch (error) {
       this.errorMessage.set(
         this.extractError(error, 'No se pudieron cargar las categorías del sistema.'),
@@ -94,10 +96,15 @@ export class AdminCategoriesPage implements OnInit {
   public openCreateModal(): void {
     this.editingCategory.set(null);
     this.errorMessage.set(null);
+    const maxOrden = this.categories().reduce(
+      (max, c, idx) => Math.max(max, Number(c.orden ?? idx + 1)),
+      0,
+    );
     this.categoryForm.reset({
       codigo: '',
       nombre: '',
       descripcion: '',
+      orden: maxOrden + 1,
     });
     this.showModal.set(true);
   }
@@ -105,10 +112,12 @@ export class AdminCategoriesPage implements OnInit {
   public openEditModal(cat: AdminCategoryItem): void {
     this.editingCategory.set(cat);
     this.errorMessage.set(null);
+    const fallbackOrden = this.categories().findIndex((c) => c.id === cat.id) + 1;
     this.categoryForm.reset({
       codigo: cat.codigo ?? '',
       nombre: cat.nombre ?? '',
       descripcion: cat.descripcion ?? '',
+      orden: Number(cat.orden ?? fallbackOrden),
     });
     this.showModal.set(true);
   }
@@ -134,6 +143,7 @@ export class AdminCategoriesPage implements OnInit {
     const codigo = raw.codigo.trim().toUpperCase().replace(/\s+/g, '_');
     const nombre = raw.nombre.trim();
     const descripcion = raw.descripcion.trim() || null;
+    const orden = Math.max(0, Math.floor(Number(raw.orden ?? 0)));
 
     this.saving.set(true);
 
@@ -144,6 +154,7 @@ export class AdminCategoriesPage implements OnInit {
           codigo,
           nombre,
           descripcion,
+          orden,
         });
         this.successMessage.set(res.message || `Categoría "${nombre}" actualizada correctamente.`);
       } else {
@@ -151,6 +162,7 @@ export class AdminCategoriesPage implements OnInit {
           codigo,
           nombre,
           descripcion,
+          orden,
         });
         this.successMessage.set(res.message || `Categoría "${nombre}" creada correctamente.`);
       }
@@ -197,6 +209,98 @@ export class AdminCategoriesPage implements OnInit {
         return next;
       });
     }
+  }
+
+  public getCategoryOrden(cat: AdminCategoryItem): number {
+    if (cat.orden !== undefined && cat.orden !== null && !Number.isNaN(Number(cat.orden))) {
+      return Number(cat.orden);
+    }
+    const idx = this.categories().findIndex((c) => c.id === cat.id);
+    return idx >= 0 ? idx + 1 : 1;
+  }
+
+  public canMove(cat: AdminCategoryItem, delta: -1 | 1): boolean {
+    if (this.reordering()) return false;
+    const list = this.categories();
+    const idx = list.findIndex((c) => c.id === cat.id);
+    if (idx < 0) return false;
+    const targetIdx = idx + delta;
+    return targetIdx >= 0 && targetIdx < list.length;
+  }
+
+  public async moveCategory(cat: AdminCategoryItem, delta: -1 | 1): Promise<void> {
+    if (this.reordering()) return;
+    const list = [...this.categories()];
+    const idx = list.findIndex((c) => c.id === cat.id);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+
+    const [moved] = list.splice(idx, 1);
+    list.splice(targetIdx, 0, moved);
+
+    const ordenes = list.map((item, index) => ({
+      id: item.id,
+      orden: index + 1,
+    }));
+
+    this.reordering.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    try {
+      const res = await this.adminService.reorderCategories(ordenes);
+      if (Array.isArray(res.categorias) && res.categorias.length > 0) {
+        this.categories.set(this.sortByOrden(res.categorias));
+      } else {
+        const updated = list.map((item, index) => ({ ...item, orden: index + 1 }));
+        this.categories.set(this.sortByOrden(updated));
+      }
+      this.successMessage.set(res.message || `Orden de "${cat.nombre}" actualizado.`);
+    } catch (error) {
+      this.errorMessage.set(
+        this.extractError(error, 'No se pudo reordenar la categoría.'),
+      );
+    } finally {
+      this.reordering.set(false);
+    }
+  }
+
+  public async onDirectOrdenChange(cat: AdminCategoryItem, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const parsed = Math.floor(Number(input.value));
+    const currentOrden = this.getCategoryOrden(cat);
+
+    if (Number.isNaN(parsed) || parsed < 0 || parsed === currentOrden) {
+      input.value = String(currentOrden);
+      return;
+    }
+
+    this.reordering.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    try {
+      const res = await this.adminService.updateCategory(cat.id, { orden: parsed });
+      this.categories.update((list) =>
+        this.sortByOrden(
+          list.map((item) => (item.id === cat.id ? { ...item, orden: parsed } : item)),
+        ),
+      );
+      this.successMessage.set(res.message || `Posición de "${cat.nombre}" actualizada a ${parsed}.`);
+    } catch (error) {
+      input.value = String(currentOrden);
+      this.errorMessage.set(
+        this.extractError(error, 'No se pudo actualizar la posición de la categoría.'),
+      );
+    } finally {
+      this.reordering.set(false);
+    }
+  }
+
+  private sortByOrden(list: AdminCategoryItem[]): AdminCategoryItem[] {
+    return [...list].sort(
+      (a, b) => Number(a.orden ?? 0) - Number(b.orden ?? 0) || a.id - b.id,
+    );
   }
 
   private extractError(error: unknown, fallback: string): string {
