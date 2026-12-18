@@ -11,7 +11,8 @@ import { AuthService } from '../../core/services/auth.service';
     <header class="topbar glass-panel">
       <div class="topbar-left">
         <a routerLink="/cuentos" class="brand">
-          <span class="brand-logo">YEYE <span class="accent">Lee</span></span>
+          <img src="branding/yeyito-login-256.png" alt="Yeyito" class="brand-logo-img" />
+          <span class="brand-logo">Yeyito</span>
           <span class="brand-sub">Estudio Web</span>
         </a>
 
@@ -23,6 +24,10 @@ import { AuthService } from '../../core/services/auth.service';
             class="nav-link"
           >
             Catálogo
+          </a>
+
+          <a routerLink="/admin/anuncios" routerLinkActive="active" class="nav-link">
+            Anuncios
           </a>
 
           @if (authService.isAdmin()) {
@@ -72,8 +77,16 @@ import { AuthService } from '../../core/services/auth.service';
 
       .brand {
         display: inline-flex;
-        align-items: baseline;
-        gap: 0.65rem;
+        align-items: center;
+        gap: 0.6rem;
+
+        .brand-logo-img {
+          width: 32px;
+          height: 32px;
+          border-radius: 9px;
+          object-fit: cover;
+          flex-shrink: 0;
+        }
 
         .brand-logo {
           font-size: 1.4rem;
