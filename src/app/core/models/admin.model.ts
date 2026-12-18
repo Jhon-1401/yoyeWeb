@@ -31,6 +31,7 @@ export interface AdminCategoryItem {
   codigo: string;
   nombre: string;
   descripcion?: string | null;
+  orden?: number;
   indicadorHabilitado?: number;
 }
 
@@ -38,4 +39,10 @@ export interface SaveCategoryPayload {
   codigo: string;
   nombre: string;
   descripcion?: string | null;
+  orden?: number;
+}
+
+export interface CategoryOrderItem {
+  id: number;
+  orden: number;
 }
