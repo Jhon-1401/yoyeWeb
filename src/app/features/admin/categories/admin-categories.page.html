@@ -75,41 +75,97 @@
         <p>Prueba ajustando el filtro o crea una nueva categoría.</p>
       </div>
     } @else {
-      <section class="categories-grid">
-        @for (cat of filteredCategories(); track cat.id) {
-          <article class="cat-card glass-panel" [class.is-disabled]="!isEnabled(cat)">
-            <div class="cat-card-top">
-              <span class="code-chip">{{ cat.codigo }}</span>
-              <span
-                class="state-badge"
-                [class.active]="isEnabled(cat)"
-                [class.disabled]="!isEnabled(cat)"
-              >
-                {{ isEnabled(cat) ? 'Activa' : 'Inhabilitada' }}
-              </span>
-            </div>
-
-            <h3>{{ cat.nombre }}</h3>
-            <p class="cat-desc">{{ cat.descripcion || 'Sin descripción registrada.' }}</p>
-
-            <div class="cat-actions">
-              <button type="button" class="btn btn-secondary" (click)="openEditModal(cat)">
-                Editar
-              </button>
-              <button
-                type="button"
-                class="btn"
-                [class.btn-danger]="isEnabled(cat)"
-                [class.btn-primary]="!isEnabled(cat)"
-                [disabled]="isToggling(cat.id)"
-                (click)="toggleCategoryEnabled(cat)"
-              >
-                {{ isEnabled(cat) ? 'Inhabilitar' : 'Habilitar' }}
-              </button>
-            </div>
-          </article>
-        }
-      </section>
+      <div class="table-wrap glass-panel">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th class="pos-col">Posición</th>
+              <th>Código</th>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th>Estado</th>
+              <th class="actions-col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cat of filteredCategories(); track cat.id) {
+              <tr [class.row-disabled]="!isEnabled(cat)">
+                <td class="pos-cell">
+                  <div class="order-controls">
+                    <button
+                      type="button"
+                      class="order-btn"
+                      title="Subir posición"
+                      aria-label="Subir posición"
+                      [disabled]="!canMove(cat, -1)"
+                      (click)="moveCategory(cat, -1)"
+                    >
+                      ↑
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      class="order-input"
+                      aria-label="Posición de {{ cat.nombre }}"
+                      [value]="getCategoryOrden(cat)"
+                      [disabled]="reordering()"
+                      (change)="onDirectOrdenChange(cat, $event)"
+                    />
+                    <button
+                      type="button"
+                      class="order-btn"
+                      title="Bajar posición"
+                      aria-label="Bajar posición"
+                      [disabled]="!canMove(cat, 1)"
+                      (click)="moveCategory(cat, 1)"
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <span class="code-chip">{{ cat.codigo }}</span>
+                </td>
+                <td>
+                  <strong class="cat-title">{{ cat.nombre }}</strong>
+                </td>
+                <td>
+                  <span class="cat-desc-text">{{ cat.descripcion || 'Sin descripción registrada.' }}</span>
+                </td>
+                <td>
+                  <span
+                    class="state-badge"
+                    [class.active]="isEnabled(cat)"
+                    [class.disabled]="!isEnabled(cat)"
+                  >
+                    {{ isEnabled(cat) ? 'Activa' : 'Inhabilitada' }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    (click)="openEditModal(cat)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-danger]="isEnabled(cat)"
+                    [class.btn-primary]="!isEnabled(cat)"
+                    [disabled]="isToggling(cat.id)"
+                    (click)="toggleCategoryEnabled(cat)"
+                  >
+                    {{ isEnabled(cat) ? 'Inhabilitar' : 'Habilitar' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </main>
 
@@ -138,6 +194,19 @@
               class="form-control"
               formControlName="nombre"
               placeholder="Ej. Aventura"
+            />
+          </div>
+
+          <div class="field">
+            <label for="cat-orden">Posición (orden en Dashboard)</label>
+            <input
+              id="cat-orden"
+              type="number"
+              min="0"
+              step="1"
+              class="form-control"
+              formControlName="orden"
+              placeholder="Ej. 1"
             />
           </div>
 
